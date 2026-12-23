@@ -1,49 +1,50 @@
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_gemini/flutter_gemini.dart';
 
-import 'config/local_config.dart';
 import 'firebase_options.dart';
-import 'services/spark_ai_service.dart';
 import 'screens/splash/splash_screen.dart';
+
+// Public reCAPTCHA Enterprise site key.
+// Pass through --dart-define for Web builds.
+const String webSiteKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ============================================================
-  // GEMINI AI
-  // ============================================================
-  //
-  // The API key is stored locally in:
-  // lib/config/local_config.dart
-  //
-  // That file is ignored by Git and will NOT be pushed to GitHub.
-  // ============================================================
+  // Existing SparkEdu Academic Firebase project.
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  if (geminiApiKey.trim().isEmpty ||
-      geminiApiKey == 'YOUR_NEW_GEMINI_API_KEY') {
-    debugPrint('WARNING: Gemini API key is not configured.');
-  } else {
-    Gemini.init(
-      apiKey: geminiApiKey,
-    );
-
-    SparkAIService.initialize(
-      apiKey: geminiApiKey,
+  // Initialize App Check.
+  if (kIsWeb) {
+    if (webSiteKey.isNotEmpty) {
+      await FirebaseAppCheck.instance.activate(
+        providerWeb: ReCaptchaEnterpriseProvider(webSiteKey),
+      );
+    } else {
+      debugPrint('Web App Check not activated: no site key supplied.');
+    }
+  } else if (defaultTargetPlatform == TargetPlatform.android) {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
     );
   }
+  if (kIsWeb && webSiteKey.isNotEmpty) {
+  try {
+    final token = await FirebaseAppCheck.instance.getToken();
 
-  // ============================================================
-  // FIREBASE
-  // ============================================================
-
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-
-  // ============================================================
-  // START APP
-  // ============================================================
+    debugPrint(
+      token != null && token.isNotEmpty
+          ? 'SparkEdu App Check: TOKEN RECEIVED'
+          : 'SparkEdu App Check: NO TOKEN',
+    );
+  } catch (e) {
+    debugPrint('SparkEdu App Check error: $e');
+  }
+}
 
   runApp(const SparkEduApp());
 }
@@ -56,10 +57,7 @@ class SparkEduApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'SparkEdu',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-        useMaterial3: true,
-      ),
+      theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
       home: const SplashScreen(),
     );
   }

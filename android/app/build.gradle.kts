@@ -40,20 +40,47 @@ dependencies {
         versionName = flutter.versionName
     }
 
-    signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["keyPassword"] as String
-            storeFile = file(keystoreProperties["storeFile"] as String)
-            storePassword = keystoreProperties["storePassword"] as String
+    
+signingConfigs {
+    create("release") {
+        val alias = keystoreProperties.getProperty("keyAlias")
+        val keyPass = keystoreProperties.getProperty("keyPassword")
+        val storePath = keystoreProperties.getProperty("storeFile")
+        val storePass = keystoreProperties.getProperty("storePassword")
+
+        if (!alias.isNullOrBlank() &&
+            !keyPass.isNullOrBlank() &&
+            !storePath.isNullOrBlank() &&
+            !storePass.isNullOrBlank()
+        ) {
+            keyAlias = alias
+            keyPassword = keyPass
+            storeFile = file(storePath)
+            storePassword = storePass
         }
+    }
+}
+
+buildTypes {
+    getByName("debug") {
+        signingConfig = signingConfigs.getByName("debug")
     }
 
-    buildTypes {
-        release {
+    getByName("release") {
+        val releaseSigningAvailable =
+            listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+                .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+
+        if (releaseSigningAvailable) {
             signingConfig = signingConfigs.getByName("release")
+        } else {
+            // For local Android testing only.
+            // Never create production releases without a release keystore.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
 }
 
 kotlin {

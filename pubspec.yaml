@@ -56,6 +56,9 @@ dependencies:
     path: third_party/flutter_tts
   url_launcher: ^6.3.2
   device_info_plus: 13.2.0
+  firebase_ai: ^4.0.0
+  firebase_app_check: ^0.4.9
+  cloud_functions: ^6.5.1
 
 
 dev_dependencies:

@@ -19,11 +19,9 @@ class _LoginScreenState extends State<LoginScreen> {
   // CONTROLLERS
   // ============================================================
 
-  final TextEditingController emailController =
-      TextEditingController();
+  final TextEditingController emailController = TextEditingController();
 
-  final TextEditingController passwordController =
-      TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   // ============================================================
   // VARIABLES
@@ -50,9 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // GET STUDENT EMAIL USING REGISTER NUMBER
   // ============================================================
 
-  Future<String?> getStudentEmailByRegisterNo(
-    String registerNo,
-  ) async {
+  Future<String?> getStudentEmailByRegisterNo(String registerNo) async {
     final String cleanedRegisterNo = registerNo.trim();
 
     if (cleanedRegisterNo.isEmpty) {
@@ -75,15 +71,13 @@ class _LoginScreenState extends State<LoginScreen> {
       return null;
     }
 
-    final String role =
-        (data["role"] ?? "").toString().trim();
+    final String role = (data["role"] ?? "").toString().trim();
 
     if (role != "Student") {
       return null;
     }
 
-    final String email =
-        (data["email"] ?? "").toString().trim();
+    final String email = (data["email"] ?? "").toString().trim();
 
     if (email.isEmpty) {
       return null;
@@ -96,18 +90,13 @@ class _LoginScreenState extends State<LoginScreen> {
   // GET USER FIRESTORE PROFILE
   // ============================================================
 
-  Future<Map<String, dynamic>?> getUserProfile(
-    String uid,
-  ) async {
-    final QuerySnapshot<Map<String, dynamic>> query =
-        await FirebaseFirestore.instance
-            .collection("users")
-            .where(
-              "uid",
-              isEqualTo: uid,
-            )
-            .limit(1)
-            .get();
+  Future<Map<String, dynamic>?> getUserProfile(String uid) async {
+    final QuerySnapshot<Map<String, dynamic>> query = await FirebaseFirestore
+        .instance
+        .collection("users")
+        .where("uid", isEqualTo: uid)
+        .limit(1)
+        .get();
 
     if (query.docs.isEmpty) {
       return null;
@@ -117,12 +106,36 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ============================================================
+  // TRUSTED ROLE VALIDATION (SECURITY PROFILES)
+  // ============================================================
+
+  Future<String?> getTrustedRole(String uid) async {
+    final document = await FirebaseFirestore.instance
+        .collection('security_profiles')
+        .doc(uid)
+        .get();
+
+    final data = document.data();
+    if (!document.exists || data == null || data['uid'] != uid) {
+      return null;
+    }
+
+    final role = (data['role'] ?? '').toString().trim();
+    const allowedRoles = {
+      'Student',
+      'Subject Teacher',
+      'Mentor',
+      'Associate Dean',
+    };
+
+    return allowedRoles.contains(role) ? role : null;
+  }
+
+  // ============================================================
   // CHECK WHETHER PASSWORD CHANGE IS REQUIRED
   // ============================================================
 
-  bool mustChangePassword(
-    Map<String, dynamic> data,
-  ) {
+  bool mustChangePassword(Map<String, dynamic> data) {
     return data["mustChangePassword"] == true;
   }
 
@@ -131,8 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Future<void> sendPasswordReset() async {
-    final String loginValue =
-        emailController.text.trim();
+    final String loginValue = emailController.text.trim();
 
     if (loginValue.isEmpty) {
       showMessage(
@@ -156,12 +168,10 @@ class _LoginScreenState extends State<LoginScreen> {
       // ========================================================
 
       if (selectedRole == "Student") {
-        final bool looksLikeEmail =
-            loginValue.contains("@");
+        final bool looksLikeEmail = loginValue.contains("@");
 
         if (!looksLikeEmail) {
-          final String? studentEmail =
-              await getStudentEmailByRegisterNo(
+          final String? studentEmail = await getStudentEmailByRegisterNo(
             loginValue,
           );
 
@@ -179,84 +189,61 @@ class _LoginScreenState extends State<LoginScreen> {
       // FIREBASE PASSWORD RESET
       // ========================================================
 
-      await FirebaseAuth.instance
-          .sendPasswordResetEmail(
-        email: resetEmail,
-      );
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: resetEmail);
 
       if (!mounted) return;
 
-      Navigator.pop(context);
-
+      // The reset dialog is already closed by its button handler.
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 5),
-          content: Text(
-            "Password reset email sent to $resetEmail.",
-          ),
+          content: Text("Password reset email sent to $resetEmail."),
         ),
       );
     }
-
     // ==========================================================
     // FIREBASE AUTH ERRORS
     // ==========================================================
-
     on FirebaseAuthException catch (e) {
       String message;
 
       switch (e.code) {
         case "user-not-found":
-          message =
-              "No account was found with this email.";
+          message = "No account was found with this email.";
           break;
 
         case "invalid-email":
-          message =
-              "The email address is invalid.";
+          message = "The email address is invalid.";
           break;
 
         case "network-request-failed":
-          message =
-              "Network error. Please check your internet connection.";
+          message = "Network error. Please check your internet connection.";
           break;
 
         case "too-many-requests":
-          message =
-              "Too many reset requests. Please try again later.";
+          message = "Too many reset requests. Please try again later.";
           break;
 
         default:
-          message =
-              e.message ??
-              "Could not send password reset email.";
+          message = e.message ?? "Could not send password reset email.";
       }
 
       if (!mounted) return;
 
       showMessage(message);
     }
-
     // ==========================================================
     // OTHER ERRORS
     // ==========================================================
-
     catch (e) {
       if (!mounted) return;
 
-      showMessage(
-        e.toString().replaceFirst(
-          "Exception: ",
-          "",
-        ),
-      );
+      showMessage(e.toString().replaceFirst("Exception: ", ""));
     }
-
     // ==========================================================
     // STOP RESET LOADING
     // ==========================================================
-
     finally {
       if (mounted) {
         setState(() {
@@ -277,62 +264,43 @@ class _LoginScreenState extends State<LoginScreen> {
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(20),
           ),
           title: const Row(
             children: [
-              Icon(
-                Icons.lock_reset,
-                color: Color(0xFF6B4FD3),
-              ),
+              Icon(Icons.lock_reset, color: Color(0xFF6B4FD3)),
               SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  "Forgot Password?",
-                ),
-              ),
+              Expanded(child: Text("Forgot Password?")),
             ],
           ),
           content: Text(
             selectedRole == "Student"
                 ? "Enter your Email or Register Number. "
-                    "SparkEdu will send a password reset link to your registered email."
+                      "SparkEdu will send a password reset link to your registered email."
                 : "Enter your registered email address. "
-                    "SparkEdu will send a password reset link.",
+                      "SparkEdu will send a password reset link.",
           ),
           actions: [
             TextButton(
               onPressed: isResettingPassword
                   ? null
                   : () {
-                      Navigator.pop(
-                        dialogContext,
-                      );
+                      Navigator.pop(dialogContext);
                     },
-              child: const Text(
-                "CANCEL",
-              ),
+              child: const Text("CANCEL"),
             ),
             ElevatedButton(
               onPressed: isResettingPassword
                   ? null
                   : () {
-                      Navigator.pop(
-                        dialogContext,
-                      );
+                      Navigator.pop(dialogContext);
                       sendPasswordReset();
                     },
-              style:
-                  ElevatedButton.styleFrom(
-                backgroundColor:
-                    const Color(0xFF6B4FD3),
-                foregroundColor:
-                    Colors.white,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6B4FD3),
+                foregroundColor: Colors.white,
               ),
-              child: const Text(
-                "SEND RESET LINK",
-              ),
+              child: const Text("SEND RESET LINK"),
             ),
           ],
         );
@@ -346,10 +314,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.red,
-        content: Text(message),
-      ),
+      SnackBar(backgroundColor: Colors.red, content: Text(message)),
     );
   }
 
@@ -358,18 +323,16 @@ class _LoginScreenState extends State<LoginScreen> {
   // ============================================================
 
   Future<void> login() async {
-    final String loginValue =
-        emailController.text.trim();
+    final String loginValue = emailController.text.trim();
 
-    final String password =
-        passwordController.text.trim();
+    // Passwords must be passed exactly as entered (no trim).
+    final String password = passwordController.text;
 
     // ----------------------------------------------------------
     // CHECK EMPTY FIELDS
     // ----------------------------------------------------------
 
-    if (loginValue.isEmpty ||
-        password.isEmpty) {
+    if (loginValue.isEmpty || password.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.red,
@@ -388,6 +351,8 @@ class _LoginScreenState extends State<LoginScreen> {
       isLoading = true;
     });
 
+    bool authenticatedInThisAttempt = false;
+
     try {
       String loginEmail = loginValue;
 
@@ -396,12 +361,10 @@ class _LoginScreenState extends State<LoginScreen> {
       // ========================================================
 
       if (selectedRole == "Student") {
-        final bool looksLikeEmail =
-            loginValue.contains("@");
+        final bool looksLikeEmail = loginValue.contains("@");
 
         if (!looksLikeEmail) {
-          final String? studentEmail =
-              await getStudentEmailByRegisterNo(
+          final String? studentEmail = await getStudentEmailByRegisterNo(
             loginValue,
           );
 
@@ -419,18 +382,28 @@ class _LoginScreenState extends State<LoginScreen> {
       // FIREBASE AUTHENTICATION
       // ========================================================
 
-      await FirebaseAuth.instance
-          .signInWithEmailAndPassword(
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: loginEmail,
         password: password,
       );
+      authenticatedInThisAttempt = true;
 
-      final User? user =
-          FirebaseAuth.instance.currentUser;
+      final User? user = FirebaseAuth.instance.currentUser;
 
       if (user == null) {
+        throw Exception("User not found.");
+      }
+
+      // ========================================================
+      // VERIFY TRUSTED ROLE BEFORE LOADING ACADEMIC PROFILE
+      // ========================================================
+
+      final String? trustedRole = await getTrustedRole(user.uid);
+
+      if (trustedRole == null || trustedRole != selectedRole) {
+        await FirebaseAuth.instance.signOut();
         throw Exception(
-          "User not found.",
+          'Your account is not authorized for the selected role.',
         );
       }
 
@@ -438,41 +411,26 @@ class _LoginScreenState extends State<LoginScreen> {
       // GET USER DATA FROM FIRESTORE
       // ========================================================
 
-      final Map<String, dynamic>? data =
-          await getUserProfile(
-        user.uid,
-      );
+      final Map<String, dynamic>? data = await getUserProfile(user.uid);
 
       if (data == null) {
         await FirebaseAuth.instance.signOut();
 
-        throw Exception(
-          "User profile not found in Firestore.",
-        );
+        throw Exception("User profile not found in Firestore.");
       }
 
-      final String role =
-          (data["role"] ?? "").toString().trim();
+      final String role = (data["role"] ?? "").toString().trim();
 
       // ========================================================
       // CHECK SELECTED ROLE
       // ========================================================
 
-      if (role != selectedRole) {
+      if (role != trustedRole) {
         await FirebaseAuth.instance.signOut();
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: Colors.red,
-            content: Text(
-              "Please select the correct role ($role).",
-            ),
-          ),
+        throw Exception(
+          'Academic profile role does not match the verified role. '
+          'Please contact your administrator.',
         );
-
-        return;
       }
 
       // ========================================================
@@ -496,10 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) =>
-                ChangeTemporaryPasswordScreen(
-              role: role,
-            ),
+            builder: (_) => ChangeTemporaryPasswordScreen(role: role),
           ),
         );
 
@@ -514,84 +469,69 @@ class _LoginScreenState extends State<LoginScreen> {
 
       navigateByRole(role);
     }
-
     // ==========================================================
     // FIREBASE LOGIN ERRORS
     // ==========================================================
-
     on FirebaseAuthException catch (e) {
+      if (authenticatedInThisAttempt) {
+        await FirebaseAuth.instance.signOut();
+      }
       String message;
 
       switch (e.code) {
         case "user-not-found":
-          message =
-              "No account found with this email.";
+          message = "No account found with this email.";
           break;
 
         case "wrong-password":
-          message =
-              "Incorrect password.";
+          message = "Incorrect password.";
           break;
 
         case "invalid-email":
-          message =
-              "Invalid email address.";
+          message = "Invalid email address.";
           break;
 
         case "invalid-credential":
-          message =
-              "Invalid email/register number or password.";
+          message = "Invalid email/register number or password.";
           break;
 
         case "too-many-requests":
-          message =
-              "Too many login attempts. Try again later.";
+          message = "Too many login attempts. Try again later.";
           break;
 
         case "network-request-failed":
-          message =
-              "Network error. Please check your internet connection.";
+          message = "Network error. Please check your internet connection.";
           break;
 
         default:
-          message =
-              e.message ?? "Login failed.";
+          message = e.message ?? "Login failed.";
       }
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(message),
-        ),
+        SnackBar(backgroundColor: Colors.red, content: Text(message)),
       );
     }
-
     // ==========================================================
     // OTHER ERRORS
     // ==========================================================
-
     catch (e) {
+      if (authenticatedInThisAttempt) {
+        await FirebaseAuth.instance.signOut();
+      }
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.red,
-          content: Text(
-            e.toString().replaceFirst(
-              "Exception: ",
-              "",
-            ),
-          ),
+          content: Text(e.toString().replaceFirst("Exception: ", "")),
         ),
       );
     }
-
     // ==========================================================
     // STOP LOADING
     // ==========================================================
-
     finally {
       if (mounted) {
         setState(() {
@@ -610,40 +550,28 @@ class _LoginScreenState extends State<LoginScreen> {
       case "Student":
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const StudentNavigation(),
-          ),
+          MaterialPageRoute(builder: (_) => const StudentNavigation()),
         );
         break;
 
       case "Subject Teacher":
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const SubjectTeacherDashboard(),
-          ),
+          MaterialPageRoute(builder: (_) => const SubjectTeacherDashboard()),
         );
         break;
 
       case "Mentor":
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const MentorDashboard(),
-          ),
+          MaterialPageRoute(builder: (_) => const MentorDashboard()),
         );
         break;
 
       case "Associate Dean":
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const AssociateDeanDashboard(),
-          ),
+          MaterialPageRoute(builder: (_) => const AssociateDeanDashboard()),
         );
         break;
 
@@ -653,9 +581,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: Colors.red,
-            content: Text(
-              "Invalid role found.",
-            ),
+            content: Text("Invalid role found."),
           ),
         );
     }
@@ -679,20 +605,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isStudent =
-        selectedRole == "Student";
+    final bool isStudent = selectedRole == "Student";
 
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF7F5FA),
+      backgroundColor: const Color(0xFFF7F5FA),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding:
-                const EdgeInsets.symmetric(
-              horizontal: 25,
-              vertical: 20,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
             child: Column(
               children: [
                 // ==================================================
@@ -705,13 +625,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Image.asset(
                     "assets/images/sparkedu_design.png",
                     fit: BoxFit.contain,
-                    errorBuilder:
-                        (context, error, stackTrace) {
+                    errorBuilder: (context, error, stackTrace) {
                       return const Icon(
                         Icons.school,
                         size: 100,
-                        color:
-                            Color(0xFF6B4FD3),
+                        color: Color(0xFF6B4FD3),
                       );
                     },
                   ),
@@ -722,15 +640,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // SPARKEDU NAME
                 // ==================================================
-
                 const Text(
                   "SparkEdu",
                   style: TextStyle(
                     fontSize: 36,
-                    fontWeight:
-                        FontWeight.bold,
-                    color:
-                        Color(0xFF17152B),
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF17152B),
                     letterSpacing: -1,
                   ),
                 ),
@@ -740,16 +655,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // TAGLINE
                 // ==================================================
-
                 const Text(
                   "LEARN • GROW • INSPIRE",
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight:
-                        FontWeight.bold,
+                    fontWeight: FontWeight.bold,
                     letterSpacing: 2.2,
-                    color:
-                        Color(0xFF6B4FD3),
+                    color: Color(0xFF6B4FD3),
                   ),
                 ),
 
@@ -758,57 +670,30 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // EMAIL / REGISTER NUMBER
                 // ==================================================
-
                 TextField(
-                  controller:
-                      emailController,
+                  controller: emailController,
                   keyboardType: isStudent
                       ? TextInputType.text
                       : TextInputType.emailAddress,
-                  decoration:
-                      InputDecoration(
-                    labelText: isStudent
-                        ? "Email / Register No"
-                        : "Email",
+                  decoration: InputDecoration(
+                    labelText: isStudent ? "Email / Register No" : "Email",
                     hintText: isStudent
                         ? "Enter email or register number"
                         : "Enter your email",
-                    prefixIcon:
-                        const Icon(
-                      Icons.badge_outlined,
-                    ),
+                    prefixIcon: const Icon(Icons.badge_outlined),
                     filled: true,
-                    fillColor:
-                        Colors.white,
-                    border:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    enabledBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          BorderSide(
-                        color:
-                            Colors.grey.shade400,
-                      ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade400),
                     ),
-                    focusedBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          const BorderSide(
-                        color:
-                            Color(0xFF6B4FD3),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF6B4FD3),
                         width: 2,
                       ),
                     ),
@@ -820,21 +705,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // PASSWORD
                 // ==================================================
-
                 TextField(
-                  controller:
-                      passwordController,
-                  obscureText:
-                      obscurePassword,
-                  decoration:
-                      InputDecoration(
+                  controller: passwordController,
+                  obscureText: obscurePassword,
+                  decoration: InputDecoration(
                     labelText: "Password",
-                    prefixIcon:
-                        const Icon(
-                      Icons.lock_outline,
-                    ),
-                    suffixIcon:
-                        IconButton(
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
                       icon: Icon(
                         obscurePassword
                             ? Icons.visibility_off
@@ -842,43 +719,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       onPressed: () {
                         setState(() {
-                          obscurePassword =
-                              !obscurePassword;
+                          obscurePassword = !obscurePassword;
                         });
                       },
                     ),
                     filled: true,
-                    fillColor:
-                        Colors.white,
-                    border:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    enabledBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          BorderSide(
-                        color:
-                            Colors.grey.shade400,
-                      ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade400),
                     ),
-                    focusedBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          const BorderSide(
-                        color:
-                            Color(0xFF6B4FD3),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF6B4FD3),
                         width: 2,
                       ),
                     ),
@@ -888,23 +745,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // FORGOT PASSWORD
                 // ==================================================
-
                 Align(
-                  alignment:
-                      Alignment.centerRight,
+                  alignment: Alignment.centerRight,
                   child: TextButton(
-                    onPressed:
-                        isLoading ||
-                                isResettingPassword
-                            ? null
-                            : showForgotPasswordDialog,
+                    onPressed: isLoading || isResettingPassword
+                        ? null
+                        : showForgotPasswordDialog,
                     child: const Text(
                       "Forgot Password?",
                       style: TextStyle(
-                        color:
-                            Color(0xFF6B4FD3),
-                        fontWeight:
-                            FontWeight.w600,
+                        color: Color(0xFF6B4FD3),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -915,77 +766,45 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // ROLE DROPDOWN
                 // ==================================================
-
                 DropdownButtonFormField<String>(
-                  initialValue:
-                      selectedRole,
-                  decoration:
-                      InputDecoration(
-                    labelText:
-                        "Select Role",
-                    prefixIcon:
-                        const Icon(
-                      Icons.person_outline,
-                    ),
+                  initialValue: selectedRole,
+                  decoration: InputDecoration(
+                    labelText: "Select Role",
+                    prefixIcon: const Icon(Icons.person_outline),
                     filled: true,
-                    fillColor:
-                        Colors.white,
-                    border:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    enabledBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          BorderSide(
-                        color:
-                            Colors.grey.shade400,
-                      ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade400),
                     ),
-                    focusedBorder:
-                        OutlineInputBorder(
-                      borderRadius:
-                          BorderRadius.circular(
-                        14,
-                      ),
-                      borderSide:
-                          const BorderSide(
-                        color:
-                            Color(0xFF6B4FD3),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF6B4FD3),
                         width: 2,
                       ),
                     ),
                   ),
-                  items: roles.map(
-                    (String role) {
-                      return DropdownMenuItem<String>(
-                        value: role,
-                        child: Text(role),
-                      );
-                    },
-                  ).toList(),
-                  onChanged:
-                      isLoading ||
-                              isResettingPassword
-                          ? null
-                          : (String? value) {
-                              if (value ==
-                                  null) {
-                                return;
-                              }
+                  items: roles.map((String role) {
+                    return DropdownMenuItem<String>(
+                      value: role,
+                      child: Text(role),
+                    );
+                  }).toList(),
+                  onChanged: isLoading || isResettingPassword
+                      ? null
+                      : (String? value) {
+                          if (value == null) {
+                            return;
+                          }
 
-                              setState(() {
-                                selectedRole =
-                                    value;
-                              });
-                            },
+                          setState(() {
+                            selectedRole = value;
+                          });
+                        },
                 ),
 
                 const SizedBox(height: 30),
@@ -993,57 +812,34 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 // LOGIN BUTTON
                 // ==================================================
-
                 SizedBox(
-                  width:
-                      double.infinity,
+                  width: double.infinity,
                   height: 58,
-                  child:
-                      ElevatedButton(
-                    onPressed:
-                        isLoading ||
-                                isResettingPassword
-                            ? null
-                            : login,
-                    style:
-                        ElevatedButton.styleFrom(
-                      backgroundColor:
-                          const Color(
-                        0xFF6B4FD3,
-                      ),
-                      foregroundColor:
-                          Colors.white,
+                  child: ElevatedButton(
+                    onPressed: isLoading || isResettingPassword ? null : login,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF6B4FD3),
+                      foregroundColor: Colors.white,
                       elevation: 3,
-                      shape:
-                          RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          30,
-                        ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
                       ),
                     ),
                     child: isLoading
                         ? const SizedBox(
                             width: 25,
                             height: 25,
-                            child:
-                                CircularProgressIndicator(
-                              color:
-                                  Colors.white,
-                              strokeWidth:
-                                  2.5,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
                             ),
                           )
                         : const Text(
                             "LOGIN",
-                            style:
-                                TextStyle(
-                              fontSize:
-                                  18,
-                              fontWeight:
-                                  FontWeight.bold,
-                              letterSpacing:
-                                  1,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1,
                             ),
                           ),
                   ),
@@ -1063,19 +859,14 @@ class _LoginScreenState extends State<LoginScreen> {
 // CHANGE TEMPORARY PASSWORD SCREEN
 // ==================================================================
 
-class ChangeTemporaryPasswordScreen
-    extends StatefulWidget {
+class ChangeTemporaryPasswordScreen extends StatefulWidget {
   final String role;
 
-  const ChangeTemporaryPasswordScreen({
-    super.key,
-    required this.role,
-  });
+  const ChangeTemporaryPasswordScreen({super.key, required this.role});
 
   @override
-  State<ChangeTemporaryPasswordScreen>
-      createState() =>
-          _ChangeTemporaryPasswordScreenState();
+  State<ChangeTemporaryPasswordScreen> createState() =>
+      _ChangeTemporaryPasswordScreenState();
 }
 
 class _ChangeTemporaryPasswordScreenState
@@ -1084,12 +875,9 @@ class _ChangeTemporaryPasswordScreenState
   // CONTROLLERS
   // ============================================================
 
-  final TextEditingController
-      newPasswordController =
-      TextEditingController();
+  final TextEditingController newPasswordController = TextEditingController();
 
-  final TextEditingController
-      confirmPasswordController =
+  final TextEditingController confirmPasswordController =
       TextEditingController();
 
   // ============================================================
@@ -1105,21 +893,16 @@ class _ChangeTemporaryPasswordScreenState
   // ============================================================
 
   Future<void> changePassword() async {
-    final String newPassword =
-        newPasswordController.text.trim();
+    final String newPassword = newPasswordController.text;
 
-    final String confirmPassword =
-        confirmPasswordController.text.trim();
+    final String confirmPassword = confirmPasswordController.text;
 
     // ----------------------------------------------------------
     // EMPTY CHECK
     // ----------------------------------------------------------
 
-    if (newPassword.isEmpty ||
-        confirmPassword.isEmpty) {
-      showMessage(
-        "Please enter and confirm your new password.",
-      );
+    if (newPassword.isEmpty || confirmPassword.isEmpty) {
+      showMessage("Please enter and confirm your new password.");
 
       return;
     }
@@ -1129,9 +912,7 @@ class _ChangeTemporaryPasswordScreenState
     // ----------------------------------------------------------
 
     if (newPassword.length < 8) {
-      showMessage(
-        "Your new password must contain at least 8 characters.",
-      );
+      showMessage("Your new password must contain at least 8 characters.");
 
       return;
     }
@@ -1141,9 +922,7 @@ class _ChangeTemporaryPasswordScreenState
     // ----------------------------------------------------------
 
     if (newPassword != confirmPassword) {
-      showMessage(
-        "The passwords do not match.",
-      );
+      showMessage("The passwords do not match.");
 
       return;
     }
@@ -1152,13 +931,10 @@ class _ChangeTemporaryPasswordScreenState
     // GET CURRENT USER
     // ----------------------------------------------------------
 
-    final User? user =
-        FirebaseAuth.instance.currentUser;
+    final User? user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      showMessage(
-        "Your login session has expired. Please login again.",
-      );
+      showMessage("Your login session has expired. Please login again.");
 
       return;
     }
@@ -1168,13 +944,23 @@ class _ChangeTemporaryPasswordScreenState
     });
 
     try {
+      // Confirm the supplied role still matches the protected profile.
+      final trustedProfile = await FirebaseFirestore.instance
+          .collection('security_profiles')
+          .doc(user.uid)
+          .get();
+      final trustedData = trustedProfile.data();
+      if (trustedData == null ||
+          trustedData['uid'] != user.uid ||
+          trustedData['role'] != widget.role) {
+        throw Exception('Unable to verify your Academic account role.');
+      }
+
       // ========================================================
       // UPDATE FIREBASE AUTH PASSWORD
       // ========================================================
 
-      await user.updatePassword(
-        newPassword,
-      );
+      await user.updatePassword(newPassword);
 
       // ========================================================
       // UPDATE FIRESTORE PASSWORD STATUS
@@ -1182,35 +968,21 @@ class _ChangeTemporaryPasswordScreenState
 
       await FirebaseFirestore.instance
           .collection("users")
-          .where(
-            "uid",
-            isEqualTo: user.uid,
-          )
+          .where("uid", isEqualTo: user.uid)
           .limit(1)
           .get()
-          .then(
-        (QuerySnapshot<Map<String, dynamic>> query) async {
-          if (query.docs.isEmpty) {
-            throw Exception(
-              "User profile not found.",
-            );
-          }
+          .then((QuerySnapshot<Map<String, dynamic>> query) async {
+            if (query.docs.isEmpty) {
+              throw Exception("User profile not found.");
+            }
 
-          await query.docs.first.reference.set(
-            {
+            await query.docs.first.reference.set({
               "mustChangePassword": false,
               "passwordStatus": "active",
-              "passwordChangedAt":
-                  FieldValue.serverTimestamp(),
-              "updatedAt":
-                  FieldValue.serverTimestamp(),
-            },
-            SetOptions(
-              merge: true,
-            ),
-          );
-        },
-      );
+              "passwordChangedAt": FieldValue.serverTimestamp(),
+              "updatedAt": FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
+          });
 
       if (!mounted) return;
 
@@ -1221,9 +993,7 @@ class _ChangeTemporaryPasswordScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: Colors.green,
-          content: Text(
-            "Password changed successfully.",
-          ),
+          content: Text("Password changed successfully."),
         ),
       );
 
@@ -1235,40 +1005,28 @@ class _ChangeTemporaryPasswordScreenState
         case "Student":
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const StudentNavigation(),
-            ),
+            MaterialPageRoute(builder: (_) => const StudentNavigation()),
           );
           break;
 
         case "Subject Teacher":
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const SubjectTeacherDashboard(),
-            ),
+            MaterialPageRoute(builder: (_) => const SubjectTeacherDashboard()),
           );
           break;
 
         case "Mentor":
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const MentorDashboard(),
-            ),
+            MaterialPageRoute(builder: (_) => const MentorDashboard()),
           );
           break;
 
         case "Associate Dean":
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const AssociateDeanDashboard(),
-            ),
+            MaterialPageRoute(builder: (_) => const AssociateDeanDashboard()),
           );
           break;
 
@@ -1279,18 +1037,13 @@ class _ChangeTemporaryPasswordScreenState
 
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  const LoginScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
           );
       }
     }
-
     // ==========================================================
     // FIREBASE AUTH ERROR
     // ==========================================================
-
     on FirebaseAuthException catch (e) {
       String message;
 
@@ -1301,45 +1054,32 @@ class _ChangeTemporaryPasswordScreenState
           break;
 
         case "requires-recent-login":
-          message =
-              "For security, please login again and change the password.";
+          message = "For security, please login again and change the password.";
           break;
 
         case "network-request-failed":
-          message =
-              "Network error. Please check your internet connection.";
+          message = "Network error. Please check your internet connection.";
           break;
 
         default:
-          message =
-              e.message ??
-              "Could not change the password.";
+          message = e.message ?? "Could not change the password.";
       }
 
       if (!mounted) return;
 
       showMessage(message);
     }
-
     // ==========================================================
     // OTHER ERRORS
     // ==========================================================
-
     catch (e) {
       if (!mounted) return;
 
-      showMessage(
-        e.toString().replaceFirst(
-          "Exception: ",
-          "",
-        ),
-      );
+      showMessage(e.toString().replaceFirst("Exception: ", ""));
     }
-
     // ==========================================================
     // STOP LOADING
     // ==========================================================
-
     finally {
       if (mounted) {
         setState(() {
@@ -1355,10 +1095,7 @@ class _ChangeTemporaryPasswordScreenState
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.red,
-        content: Text(message),
-      ),
+      SnackBar(backgroundColor: Colors.red, content: Text(message)),
     );
   }
 
@@ -1383,16 +1120,11 @@ class _ChangeTemporaryPasswordScreenState
     return PopScope(
       canPop: false,
       child: Scaffold(
-        backgroundColor:
-            const Color(0xFFF7F5FA),
+        backgroundColor: const Color(0xFFF7F5FA),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding:
-                  const EdgeInsets.symmetric(
-                horizontal: 25,
-                vertical: 30,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 30),
               child: Column(
                 children: [
                   // ==================================================
@@ -1402,340 +1134,207 @@ class _ChangeTemporaryPasswordScreenState
                   Container(
                     width: 90,
                     height: 90,
-                    decoration:
-                        BoxDecoration(
-                      color:
-                          const Color(
-                        0xFF6B4FD3,
-                      ).withValues(
-                        alpha: 0.12,
-                      ),
-                      shape:
-                          BoxShape.circle,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6B4FD3).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
                     ),
-                    child:
-                        const Icon(
+                    child: const Icon(
                       Icons.lock_reset,
                       size: 48,
-                      color:
-                          Color(0xFF6B4FD3),
+                      color: Color(0xFF6B4FD3),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 25,
-                  ),
+                  const SizedBox(height: 25),
 
                   // ==================================================
                   // TITLE
                   // ==================================================
-
                   const Text(
                     "Create New Password",
-                    textAlign:
-                        TextAlign.center,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
-                      fontWeight:
-                          FontWeight.bold,
-                      color:
-                          Color(0xFF17152B),
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF17152B),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 12,
-                  ),
+                  const SizedBox(height: 12),
 
                   // ==================================================
                   // DESCRIPTION
                   // ==================================================
-
                   const Text(
                     "You are using a temporary password.\n"
                     "Please create a new password before continuing.",
-                    textAlign:
-                        TextAlign.center,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
                       height: 1.5,
-                      color:
-                          Colors.black54,
+                      color: Colors.black54,
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 30,
-                  ),
+                  const SizedBox(height: 30),
 
                   // ==================================================
                   // NEW PASSWORD
                   // ==================================================
-
                   TextField(
-                    controller:
-                        newPasswordController,
-                    obscureText:
-                        obscureNewPassword,
-                    enabled:
-                        !isLoading,
-                    decoration:
-                        InputDecoration(
-                      labelText:
-                          "New Password",
-                      hintText:
-                          "Enter your new password",
-                      prefixIcon:
-                          const Icon(
-                        Icons.lock_outline,
-                      ),
-                      suffixIcon:
-                          IconButton(
+                    controller: newPasswordController,
+                    obscureText: obscureNewPassword,
+                    enabled: !isLoading,
+                    decoration: InputDecoration(
+                      labelText: "New Password",
+                      hintText: "Enter your new password",
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
                         icon: Icon(
                           obscureNewPassword
                               ? Icons.visibility_off
                               : Icons.visibility,
                         ),
-                        onPressed:
-                            isLoading
-                                ? null
-                                : () {
-                                    setState(() {
-                                      obscureNewPassword =
-                                          !obscureNewPassword;
-                                    });
-                                  },
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                setState(() {
+                                  obscureNewPassword = !obscureNewPassword;
+                                });
+                              },
                       ),
                       filled: true,
-                      fillColor:
-                          Colors.white,
-                      border:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      enabledBorder:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
-                        borderSide:
-                            BorderSide(
-                          color:
-                              Colors.grey.shade400,
-                        ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: Colors.grey.shade400),
                       ),
-                      focusedBorder:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
-                        borderSide:
-                            const BorderSide(
-                          color:
-                              Color(0xFF6B4FD3),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF6B4FD3),
                           width: 2,
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 18,
-                  ),
+                  const SizedBox(height: 18),
 
                   // ==================================================
                   // CONFIRM PASSWORD
                   // ==================================================
-
                   TextField(
-                    controller:
-                        confirmPasswordController,
-                    obscureText:
-                        obscureConfirmPassword,
-                    enabled:
-                        !isLoading,
-                    decoration:
-                        InputDecoration(
-                      labelText:
-                          "Confirm New Password",
-                      hintText:
-                          "Re-enter your new password",
-                      prefixIcon:
-                          const Icon(
-                        Icons.lock_outline,
-                      ),
-                      suffixIcon:
-                          IconButton(
+                    controller: confirmPasswordController,
+                    obscureText: obscureConfirmPassword,
+                    enabled: !isLoading,
+                    decoration: InputDecoration(
+                      labelText: "Confirm New Password",
+                      hintText: "Re-enter your new password",
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
                         icon: Icon(
                           obscureConfirmPassword
                               ? Icons.visibility_off
                               : Icons.visibility,
                         ),
-                        onPressed:
-                            isLoading
-                                ? null
-                                : () {
-                                    setState(() {
-                                      obscureConfirmPassword =
-                                          !obscureConfirmPassword;
-                                    });
-                                  },
+                        onPressed: isLoading
+                            ? null
+                            : () {
+                                setState(() {
+                                  obscureConfirmPassword =
+                                      !obscureConfirmPassword;
+                                });
+                              },
                       ),
                       filled: true,
-                      fillColor:
-                          Colors.white,
-                      border:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                      enabledBorder:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
-                        borderSide:
-                            BorderSide(
-                          color:
-                              Colors.grey.shade400,
-                        ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(color: Colors.grey.shade400),
                       ),
-                      focusedBorder:
-                          OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
-                        borderSide:
-                            const BorderSide(
-                          color:
-                              Color(0xFF6B4FD3),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF6B4FD3),
                           width: 2,
                         ),
                       ),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 12,
-                  ),
+                  const SizedBox(height: 12),
 
                   // ==================================================
                   // PASSWORD REQUIREMENT
                   // ==================================================
-
                   const Align(
-                    alignment:
-                        Alignment.centerLeft,
+                    alignment: Alignment.centerLeft,
                     child: Text(
                       "Password must contain at least 8 characters.",
-                      style: TextStyle(
-                        fontSize: 13,
-                        color:
-                            Colors.black54,
-                      ),
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 30,
-                  ),
+                  const SizedBox(height: 30),
 
                   // ==================================================
                   // CHANGE PASSWORD BUTTON
                   // ==================================================
-
                   SizedBox(
-                    width:
-                        double.infinity,
+                    width: double.infinity,
                     height: 58,
-                    child:
-                        ElevatedButton(
-                      onPressed:
-                          isLoading
-                              ? null
-                              : changePassword,
-                      style:
-                          ElevatedButton.styleFrom(
-                        backgroundColor:
-                            const Color(
-                          0xFF6B4FD3,
-                        ),
-                        foregroundColor:
-                            Colors.white,
+                    child: ElevatedButton(
+                      onPressed: isLoading ? null : changePassword,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6B4FD3),
+                        foregroundColor: Colors.white,
                         elevation: 3,
-                        shape:
-                            RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(
-                            30,
-                          ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(30),
                         ),
                       ),
                       child: isLoading
                           ? const SizedBox(
                               width: 25,
                               height: 25,
-                              child:
-                                  CircularProgressIndicator(
-                                color:
-                                    Colors.white,
-                                strokeWidth:
-                                    2.5,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
                               ),
                             )
                           : const Text(
                               "CHANGE PASSWORD",
-                              style:
-                                  TextStyle(
-                                fontSize:
-                                    16,
-                                fontWeight:
-                                    FontWeight.bold,
-                                letterSpacing:
-                                    0.8,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.8,
                               ),
                             ),
                     ),
                   ),
 
-                  const SizedBox(
-                    height: 20,
-                  ),
+                  const SizedBox(height: 20),
 
                   // ==================================================
                   // SECURITY MESSAGE
                   // ==================================================
-
                   const Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.security,
-                        size: 17,
-                        color:
-                            Colors.black45,
-                      ),
+                      Icon(Icons.security, size: 17, color: Colors.black45),
                       SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           "Your new password will be securely stored by Firebase.",
-                          textAlign:
-                              TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Colors.black45,
-                          ),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.black45),
                         ),
                       ),
                     ],

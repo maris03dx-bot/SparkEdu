@@ -506,3 +506,6 @@ exports.sendAbsentParentSMS = onDocumentCreated(
       }
     },
 );
+// Secure Student Register Number Login
+exports.resolveStudentLogin =
+    require("./student_login").resolveStudentLogin;
