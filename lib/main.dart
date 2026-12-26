@@ -1,7 +1,7 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'firebase_options.dart';
 import 'screens/splash/splash_screen.dart';
@@ -32,19 +32,20 @@ Future<void> main() async {
           : const AndroidPlayIntegrityProvider(),
     );
   }
-  if (kIsWeb && webSiteKey.isNotEmpty) {
-  try {
-    final token = await FirebaseAppCheck.instance.getToken();
 
-    debugPrint(
-      token != null && token.isNotEmpty
-          ? 'SparkEdu App Check: TOKEN RECEIVED'
-          : 'SparkEdu App Check: NO TOKEN',
-    );
-  } catch (e) {
-    debugPrint('SparkEdu App Check error: $e');
+  if (kIsWeb && webSiteKey.isNotEmpty) {
+    try {
+      final token = await FirebaseAppCheck.instance.getToken();
+
+      debugPrint(
+        token != null && token.isNotEmpty
+            ? 'SparkEdu App Check: TOKEN RECEIVED'
+            : 'SparkEdu App Check: NO TOKEN',
+      );
+    } catch (e) {
+      debugPrint('SparkEdu App Check error: $e');
+    }
   }
-}
 
   runApp(const SparkEduApp());
 }

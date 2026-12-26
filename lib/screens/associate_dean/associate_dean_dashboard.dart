@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'associate_dean_students_screen.dart';
 import 'associate_dean_teachers_screen.dart';

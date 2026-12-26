@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'event_request_screen.dart';
 import 'approved_events_screen.dart';

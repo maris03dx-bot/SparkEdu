@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../utils/logout_helper.dart';
 import '../../utils/student_profile_helper.dart';

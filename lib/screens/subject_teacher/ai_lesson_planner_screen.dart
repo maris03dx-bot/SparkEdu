@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/spark_ai_service.dart';
@@ -9,14 +9,11 @@ class AILessonPlannerScreen extends StatefulWidget {
   const AILessonPlannerScreen({super.key});
 
   @override
-  State<AILessonPlannerScreen> createState() =>
-      _AILessonPlannerScreenState();
+  State<AILessonPlannerScreen> createState() => _AILessonPlannerScreenState();
 }
 
-class _AILessonPlannerScreenState
-    extends State<AILessonPlannerScreen> {
-  final TextEditingController topicController =
-      TextEditingController();
+class _AILessonPlannerScreenState extends State<AILessonPlannerScreen> {
+  final TextEditingController topicController = TextEditingController();
 
   int selectedDuration = 45;
   String selectedLevel = "Intermediate";
@@ -236,9 +233,7 @@ Do not make the lesson unnecessarily basic.
     if (topic.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            "Tell SparkAI what you are teaching.",
-          ),
+          content: Text("Tell SparkAI what you are teaching."),
           backgroundColor: Colors.orange,
         ),
       );
@@ -261,7 +256,8 @@ Do not make the lesson unnecessarily basic.
       // Only the generated lesson plan is shown.
       // ========================================================
 
-      final String prompt = """
+      final String prompt =
+          """
 You are SparkAI, an expert college teaching assistant.
 
 Create a practical, ready-to-use classroom lesson plan based
@@ -562,14 +558,13 @@ Lesson Plan
       // SEND HIDDEN PROMPT TO SPARKAI
       // ========================================================
 
-      final String response = await SparkAIService.askAI(
+      final String response = await SparkAIService.generateAcademicContent(
         prompt: prompt,
       );
 
       if (!mounted) return;
 
-      final String cleanedResponse =
-          cleanLessonPlanText(response);
+      final String cleanedResponse = cleanLessonPlanText(response);
 
       setState(() {
         generatedLessonPlan = cleanedResponse;
@@ -594,9 +589,7 @@ Lesson Plan
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              "Lesson plan saved to history.",
-            ),
+            content: Text("Lesson plan saved to history."),
             duration: Duration(seconds: 2),
           ),
         );
@@ -622,9 +615,7 @@ Lesson Plan
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.red,
-          content: Text(
-            "Unable to create the lesson.\n$e",
-          ),
+          content: Text("Unable to create the lesson.\n$e"),
         ),
       );
     }
@@ -637,38 +628,20 @@ Lesson Plan
   String cleanLessonPlanText(String text) {
     String result = text.trim();
 
-    result = result.replaceAll(
-      RegExp(r'```[\s\S]*?```'),
-      '',
-    );
+    result = result.replaceAll(RegExp(r'```[\s\S]*?```'), '');
 
-    result = result.replaceAll(
-      RegExp(r'^#{1,6}\s*', multiLine: true),
-      '',
-    );
+    result = result.replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '');
 
     result = result.replaceAll('**', '');
     result = result.replaceAll('__', '');
 
-    result = result.replaceAll(
-      RegExp(r'(?<!\w)\*(?!\s)'),
-      '',
-    );
+    result = result.replaceAll(RegExp(r'(?<!\w)\*(?!\s)'), '');
 
-    result = result.replaceAll(
-      RegExp(r'^\s*>\s?', multiLine: true),
-      '',
-    );
+    result = result.replaceAll(RegExp(r'^\s*>\s?', multiLine: true), '');
 
-    result = result.replaceAll(
-      RegExp(r'^\s*[-*]\s+', multiLine: true),
-      '• ',
-    );
+    result = result.replaceAll(RegExp(r'^\s*[-*]\s+', multiLine: true), '• ');
 
-    result = result.replaceAll(
-      RegExp(r'\n{3,}'),
-      '\n\n',
-    );
+    result = result.replaceAll(RegExp(r'\n{3,}'), '\n\n');
 
     return result.trim();
   }
@@ -682,74 +655,47 @@ Lesson Plan
 
     final Map<String, dynamic>? selectedLesson =
         await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            const AILessonPlanHistoryScreen(),
-      ),
-    );
+          context,
+          MaterialPageRoute(builder: (_) => const AILessonPlanHistoryScreen()),
+        );
 
     if (!mounted || selectedLesson == null) {
       return;
     }
 
-    final String topic =
-        (selectedLesson['topic'] ?? '').toString();
+    final String topic = (selectedLesson['topic'] ?? '').toString();
 
-    final String className =
-        (selectedLesson['className'] ?? 'III Year')
-            .toString();
+    final String className = (selectedLesson['className'] ?? 'III Year')
+        .toString();
 
-    final String difficulty =
-        (selectedLesson['difficulty'] ?? 'Intermediate')
-            .toString();
+    final String difficulty = (selectedLesson['difficulty'] ?? 'Intermediate')
+        .toString();
 
-    final String lessonPlan =
-        (selectedLesson['lessonPlan'] ?? '').toString();
+    final String lessonPlan = (selectedLesson['lessonPlan'] ?? '').toString();
 
-    final int duration =
-        selectedLesson['duration'] is int
-            ? selectedLesson['duration'] as int
-            : int.tryParse(
-                  selectedLesson['duration']
-                          ?.toString() ??
-                      '',
-                ) ??
-                45;
+    final int duration = selectedLesson['duration'] is int
+        ? selectedLesson['duration'] as int
+        : int.tryParse(selectedLesson['duration']?.toString() ?? '') ?? 45;
 
     setState(() {
       topicController.text = topic;
 
       selectedDuration = duration;
 
-      if ([
-        "Beginner",
-        "Intermediate",
-        "Advanced",
-      ].contains(difficulty)) {
+      if (["Beginner", "Intermediate", "Advanced"].contains(difficulty)) {
         selectedLevel = difficulty;
       }
 
-      if ([
-        "I Year",
-        "II Year",
-        "III Year",
-        "IV Year",
-      ].contains(className)) {
+      if (["I Year", "II Year", "III Year", "IV Year"].contains(className)) {
         selectedYear = className;
       }
 
-      generatedLessonPlan =
-          cleanLessonPlanText(lessonPlan);
+      generatedLessonPlan = cleanLessonPlanText(lessonPlan);
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          "Previous lesson loaded.",
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Previous lesson loaded.")));
   }
 
   // ============================================================
@@ -776,21 +722,13 @@ Lesson Plan
       return;
     }
 
-    await Clipboard.setData(
-      ClipboardData(
-        text: generatedLessonPlan,
-      ),
-    );
+    await Clipboard.setData(ClipboardData(text: generatedLessonPlan));
 
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          "Lesson plan copied.",
-        ),
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text("Lesson plan copied.")));
   }
 
   // ============================================================
@@ -798,8 +736,7 @@ Lesson Plan
   // ============================================================
 
   Widget buildDurationChip(int duration) {
-    final bool selected =
-        selectedDuration == duration;
+    final bool selected = selectedDuration == duration;
 
     return ChoiceChip(
       label: Text("$duration min"),
@@ -813,21 +750,14 @@ Lesson Plan
             },
       selectedColor: const Color(0xFF6B4FD3),
       labelStyle: TextStyle(
-        color: selected
-            ? Colors.white
-            : const Color(0xFF4B4658),
-        fontWeight:
-            selected ? FontWeight.bold : FontWeight.w500,
+        color: selected ? Colors.white : const Color(0xFF4B4658),
+        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
       ),
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected
-            ? const Color(0xFF6B4FD3)
-            : const Color(0xFFE0DBEA),
+        color: selected ? const Color(0xFF6B4FD3) : const Color(0xFFE0DBEA),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     );
   }
 
@@ -836,8 +766,7 @@ Lesson Plan
   // ============================================================
 
   Widget buildLevelChip(String level) {
-    final bool selected =
-        selectedLevel == level;
+    final bool selected = selectedLevel == level;
 
     return ChoiceChip(
       label: Text(level),
@@ -851,21 +780,14 @@ Lesson Plan
             },
       selectedColor: const Color(0xFF6B4FD3),
       labelStyle: TextStyle(
-        color: selected
-            ? Colors.white
-            : const Color(0xFF4B4658),
-        fontWeight:
-            selected ? FontWeight.bold : FontWeight.w500,
+        color: selected ? Colors.white : const Color(0xFF4B4658),
+        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
       ),
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected
-            ? const Color(0xFF6B4FD3)
-            : const Color(0xFFE0DBEA),
+        color: selected ? const Color(0xFF6B4FD3) : const Color(0xFFE0DBEA),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     );
   }
 
@@ -874,8 +796,7 @@ Lesson Plan
   // ============================================================
 
   Widget buildYearChip(String year) {
-    final bool selected =
-        selectedYear == year;
+    final bool selected = selectedYear == year;
 
     return ChoiceChip(
       label: Text(year),
@@ -889,21 +810,14 @@ Lesson Plan
             },
       selectedColor: const Color(0xFF6B4FD3),
       labelStyle: TextStyle(
-        color: selected
-            ? Colors.white
-            : const Color(0xFF4B4658),
-        fontWeight:
-            selected ? FontWeight.bold : FontWeight.w500,
+        color: selected ? Colors.white : const Color(0xFF4B4658),
+        fontWeight: selected ? FontWeight.bold : FontWeight.w500,
       ),
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected
-            ? const Color(0xFF6B4FD3)
-            : const Color(0xFFE0DBEA),
+        color: selected ? const Color(0xFF6B4FD3) : const Color(0xFFE0DBEA),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     );
   }
 
@@ -920,55 +834,31 @@ Lesson Plan
     return TextField(
       controller: controller,
       maxLines: maxLines,
-      textCapitalization:
-          TextCapitalization.sentences,
+      textCapitalization: TextCapitalization.sentences,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(
-          color: Color(0xFF9B96A8),
-        ),
+        hintStyle: const TextStyle(color: Color(0xFF9B96A8)),
         prefixIcon: Padding(
-          padding: EdgeInsets.only(
-            top: maxLines > 1 ? 14 : 0,
-          ),
-          child: Icon(
-            icon,
-            color: const Color(0xFF6B4FD3),
-          ),
+          padding: EdgeInsets.only(top: maxLines > 1 ? 14 : 0),
+          child: Icon(icon, color: const Color(0xFF6B4FD3)),
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(
+        contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 18,
         ),
         border: OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(16),
-          borderSide:
-              const BorderSide(
-            color: Color(0xFFE1DCEC),
-          ),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE1DCEC)),
         ),
-        enabledBorder:
-            OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(16),
-          borderSide:
-              const BorderSide(
-            color: Color(0xFFE1DCEC),
-          ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFFE1DCEC)),
         ),
-        focusedBorder:
-            OutlineInputBorder(
-          borderRadius:
-              BorderRadius.circular(16),
-          borderSide:
-              const BorderSide(
-            color: Color(0xFF6B4FD3),
-            width: 1.5,
-          ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF6B4FD3), width: 1.5),
         ),
       ),
     );
@@ -985,11 +875,8 @@ Lesson Plan
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFE4DEEF),
-        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE4DEEF)),
       ),
       child: const Column(
         children: [
@@ -1014,10 +901,7 @@ Lesson Plan
           Text(
             "Planning the topic, year, level, timing and activities.",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: Color(0xFF817B8F),
-            ),
+            style: TextStyle(fontSize: 13, color: Color(0xFF817B8F)),
           ),
         ],
       ),
@@ -1029,8 +913,7 @@ Lesson Plan
   // ============================================================
 
   bool isSectionHeading(String text) {
-    final String value =
-        text.trim().toLowerCase();
+    final String value = text.trim().toLowerCase();
 
     const headings = [
       'lesson plan',
@@ -1083,53 +966,40 @@ Lesson Plan
   // ============================================================
 
   Widget buildResultLine(String line) {
-    final String trimmed =
-        line.trim();
+    final String trimmed = line.trim();
 
     if (trimmed.isEmpty) {
       return const SizedBox(height: 8);
     }
 
     if (isSectionHeading(trimmed)) {
-      final String heading =
-          normalizeHeading(trimmed);
+      final String heading = normalizeHeading(trimmed);
 
-      if (heading.toLowerCase() ==
-          'lesson plan') {
+      if (heading.toLowerCase() == 'lesson plan') {
         return const SizedBox.shrink();
       }
 
       return Padding(
-        padding:
-            const EdgeInsets.only(
-          top: 18,
-          bottom: 10,
-        ),
+        padding: const EdgeInsets.only(top: 18, bottom: 10),
         child: Row(
-          crossAxisAlignment:
-              CrossAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
               width: 4,
               height: 24,
               decoration: BoxDecoration(
-                color:
-                    const Color(0xFF6B4FD3),
-                borderRadius:
-                    BorderRadius.circular(4),
+                color: const Color(0xFF6B4FD3),
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 heading,
-                style:
-                    const TextStyle(
+                style: const TextStyle(
                   fontSize: 18,
-                  fontWeight:
-                      FontWeight.bold,
-                  color:
-                      Color(0xFF29243B),
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF29243B),
                 ),
               ),
             ),
@@ -1142,18 +1012,14 @@ Lesson Plan
     // KEY-VALUE INFORMATION
     // ------------------------------------------------------------
 
-    final RegExp keyValueRegex =
-        RegExp(r'^([^:]{1,35}):\s*(.+)$');
+    final RegExp keyValueRegex = RegExp(r'^([^:]{1,35}):\s*(.+)$');
 
-    final Match? match =
-        keyValueRegex.firstMatch(trimmed);
+    final Match? match = keyValueRegex.firstMatch(trimmed);
 
     if (match != null) {
-      final String key =
-          match.group(1)!.trim();
+      final String key = match.group(1)!.trim();
 
-      final String value =
-          match.group(2)!.trim();
+      final String value = match.group(2)!.trim();
 
       final List<String> knownKeys = [
         'topic',
@@ -1164,13 +1030,8 @@ Lesson Plan
         'subject',
       ];
 
-      if (knownKeys.contains(
-        key.toLowerCase(),
-      )) {
-        return buildInfoRow(
-          label: key,
-          value: value,
-        );
+      if (knownKeys.contains(key.toLowerCase())) {
+        return buildInfoRow(label: key, value: value);
       }
     }
 
@@ -1180,38 +1041,22 @@ Lesson Plan
 
     if (trimmed.startsWith('•')) {
       return Padding(
-        padding:
-            const EdgeInsets.only(
-          bottom: 9,
-        ),
+        padding: const EdgeInsets.only(bottom: 9),
         child: Row(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Padding(
-              padding:
-                  EdgeInsets.only(
-                top: 7,
-              ),
-              child: Icon(
-                Icons.circle,
-                size: 6,
-                color:
-                    Color(0xFF6B4FD3),
-              ),
+              padding: EdgeInsets.only(top: 7),
+              child: Icon(Icons.circle, size: 6, color: Color(0xFF6B4FD3)),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: SelectableText(
-                trimmed
-                    .substring(1)
-                    .trim(),
-                style:
-                    const TextStyle(
+                trimmed.substring(1).trim(),
+                style: const TextStyle(
                   fontSize: 15,
                   height: 1.6,
-                  color:
-                      Color(0xFF45404F),
+                  color: Color(0xFF45404F),
                 ),
               ),
             ),
@@ -1224,51 +1069,34 @@ Lesson Plan
     // NUMBERED ITEM
     // ------------------------------------------------------------
 
-    final RegExp numberedRegex =
-        RegExp(r'^(\d+)[.)]\s*(.+)$');
+    final RegExp numberedRegex = RegExp(r'^(\d+)[.)]\s*(.+)$');
 
-    final Match? numberedMatch =
-        numberedRegex.firstMatch(trimmed);
+    final Match? numberedMatch = numberedRegex.firstMatch(trimmed);
 
     if (numberedMatch != null) {
-      final String number =
-          numberedMatch.group(1)!;
+      final String number = numberedMatch.group(1)!;
 
-      final String content =
-          numberedMatch.group(2)!;
+      final String content = numberedMatch.group(2)!;
 
       return Padding(
-        padding:
-            const EdgeInsets.only(
-          bottom: 10,
-        ),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Row(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
               width: 25,
               height: 25,
-              alignment:
-                  Alignment.center,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color:
-                    const Color(0xFF6B4FD3)
-                        .withValues(
-                  alpha: 0.10,
-                ),
-                borderRadius:
-                    BorderRadius.circular(8),
+                color: const Color(0xFF6B4FD3).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 number,
-                style:
-                    const TextStyle(
+                style: const TextStyle(
                   fontSize: 12,
-                  fontWeight:
-                      FontWeight.bold,
-                  color:
-                      Color(0xFF6B4FD3),
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF6B4FD3),
                 ),
               ),
             ),
@@ -1276,12 +1104,10 @@ Lesson Plan
             Expanded(
               child: SelectableText(
                 content,
-                style:
-                    const TextStyle(
+                style: const TextStyle(
                   fontSize: 15,
                   height: 1.6,
-                  color:
-                      Color(0xFF45404F),
+                  color: Color(0xFF45404F),
                 ),
               ),
             ),
@@ -1299,33 +1125,20 @@ Lesson Plan
       caseSensitive: false,
     ).hasMatch(trimmed)) {
       return Container(
-        margin:
-            const EdgeInsets.only(
-          top: 4,
-          bottom: 10,
-        ),
-        padding:
-            const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(top: 4, bottom: 10),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color:
-              const Color(0xFFF7F4FD),
-          borderRadius:
-              BorderRadius.circular(14),
-          border: Border.all(
-            color:
-                const Color(0xFFE5DDF2),
-          ),
+          color: const Color(0xFFF7F4FD),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE5DDF2)),
         ),
         child: SelectableText(
           trimmed,
-          style:
-              const TextStyle(
+          style: const TextStyle(
             fontSize: 15,
             height: 1.6,
-            fontWeight:
-                FontWeight.w600,
-            color:
-                Color(0xFF45404F),
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF45404F),
           ),
         ),
       );
@@ -1336,18 +1149,13 @@ Lesson Plan
     // ------------------------------------------------------------
 
     return Padding(
-      padding:
-          const EdgeInsets.only(
-        bottom: 9,
-      ),
+      padding: const EdgeInsets.only(bottom: 9),
       child: SelectableText(
         trimmed,
-        style:
-            const TextStyle(
+        style: const TextStyle(
           fontSize: 15,
           height: 1.65,
-          color:
-              Color(0xFF45404F),
+          color: Color(0xFF45404F),
         ),
       ),
     );
@@ -1357,10 +1165,7 @@ Lesson Plan
   // INFORMATION ROW
   // ============================================================
 
-  Widget buildInfoRow({
-    required String label,
-    required String value,
-  }) {
+  Widget buildInfoRow({required String label, required String value}) {
     IconData icon = Icons.info_outline;
 
     switch (label.toLowerCase()) {
@@ -1387,76 +1192,46 @@ Lesson Plan
     }
 
     return Container(
-      margin:
-          const EdgeInsets.only(
-        bottom: 10,
-      ),
-      padding:
-          const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 12,
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: const Color(0xFFFAF8FD),
-        borderRadius:
-            BorderRadius.circular(14),
-        border: Border.all(
-          color:
-              const Color(0xFFE8E1F1),
-        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E1F1)),
       ),
       child: Row(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: 36,
             height: 36,
-            alignment:
-                Alignment.center,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color:
-                  const Color(0xFF6B4FD3)
-                      .withValues(
-                alpha: 0.10,
-              ),
-              borderRadius:
-                  BorderRadius.circular(11),
+              color: const Color(0xFF6B4FD3).withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(
-              icon,
-              size: 18,
-              color:
-                  const Color(0xFF6B4FD3),
-            ),
+            child: Icon(icon, size: 18, color: const Color(0xFF6B4FD3)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style:
-                      const TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
-                    fontWeight:
-                        FontWeight.w600,
-                    color:
-                        Color(0xFF8B8496),
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF8B8496),
                   ),
                 ),
                 const SizedBox(height: 3),
                 SelectableText(
                   value,
-                  style:
-                      const TextStyle(
+                  style: const TextStyle(
                     fontSize: 15,
-                    fontWeight:
-                        FontWeight.w600,
-                    color:
-                        Color(0xFF393346),
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF393346),
                   ),
                 ),
               ],
@@ -1472,46 +1247,26 @@ Lesson Plan
   // ============================================================
 
   Widget buildResultCard() {
-    final List<String> lines =
-        generatedLessonPlan
-            .split('\n');
+    final List<String> lines = generatedLessonPlan.split('\n');
 
     return Container(
       width: double.infinity,
-      margin:
-          const EdgeInsets.only(
-        top: 24,
-      ),
-      padding:
-          const EdgeInsets.fromLTRB(
-        20,
-        20,
-        20,
-        24,
-      ),
+      margin: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            BorderRadius.circular(22),
-        border: Border.all(
-          color:
-              const Color(0xFFE3DDEE),
-        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFE3DDEE)),
         boxShadow: [
           BoxShadow(
-            color:
-                Colors.black.withValues(
-              alpha: 0.04,
-            ),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 18,
-            offset:
-                const Offset(0, 6),
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -1519,46 +1274,28 @@ Lesson Plan
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color:
-                      const Color(0xFF6B4FD3)
-                          .withValues(
-                    alpha: 0.10,
-                  ),
-                  borderRadius:
-                      BorderRadius.circular(
-                    13,
-                  ),
+                  color: const Color(0xFF6B4FD3).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome,
-                  color:
-                      Color(0xFF6B4FD3),
-                ),
+                child: const Icon(Icons.auto_awesome, color: Color(0xFF6B4FD3)),
               ),
               const SizedBox(width: 12),
               const Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       "Lesson Plan",
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight:
-                            FontWeight.bold,
-                        color:
-                            Color(0xFF29243B),
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF29243B),
                       ),
                     ),
                     SizedBox(height: 2),
                     Text(
                       "AI-generated classroom plan",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            Color(0xFF8B8695),
-                      ),
+                      style: TextStyle(fontSize: 12, color: Color(0xFF8B8695)),
                     ),
                   ],
                 ),
@@ -1568,16 +1305,11 @@ Lesson Plan
 
           const SizedBox(height: 18),
 
-          Container(
-            height: 1,
-            color:
-                const Color(0xFFF0ECF5),
-          ),
+          Container(height: 1, color: const Color(0xFFF0ECF5)),
 
           const SizedBox(height: 6),
 
-          for (final line in lines)
-            buildResultLine(line),
+          for (final line in lines) buildResultLine(line),
         ],
       ),
     );
@@ -1590,57 +1322,32 @@ Lesson Plan
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF7F5FC),
+      backgroundColor: const Color(0xFFF7F5FC),
       appBar: AppBar(
-        backgroundColor:
-            const Color(0xFF6B4FD3),
-        foregroundColor:
-            Colors.white,
+        backgroundColor: const Color(0xFF6B4FD3),
+        foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           "AI Lesson Planner",
-          style: TextStyle(
-            fontWeight:
-                FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            tooltip:
-                "Lesson history",
-            icon: const Icon(
-              Icons.history_rounded,
-            ),
-            onPressed:
-                isGenerating
-                    ? null
-                    : openHistory,
+            tooltip: "Lesson history",
+            icon: const Icon(Icons.history_rounded),
+            onPressed: isGenerating ? null : openHistory,
           ),
           IconButton(
-            tooltip:
-                "Start over",
-            icon: const Icon(
-              Icons.refresh_rounded,
-            ),
-            onPressed:
-                isGenerating
-                    ? null
-                    : clearAll,
+            tooltip: "Start over",
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: isGenerating ? null : clearAll,
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding:
-            const EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          40,
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ======================================================
             // INTRO
@@ -1650,10 +1357,8 @@ Lesson Plan
               "What are you teaching today?",
               style: TextStyle(
                 fontSize: 27,
-                fontWeight:
-                    FontWeight.bold,
-                color:
-                    Color(0xFF29243B),
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF29243B),
               ),
             ),
 
@@ -1661,11 +1366,7 @@ Lesson Plan
 
             const Text(
               "Choose the topic and class settings. SparkAI will build the teaching plan automatically.",
-              style: TextStyle(
-                fontSize: 14,
-                color:
-                    Color(0xFF8B8695),
-              ),
+              style: TextStyle(fontSize: 14, color: Color(0xFF8B8695)),
             ),
 
             const SizedBox(height: 22),
@@ -1673,14 +1374,10 @@ Lesson Plan
             // ======================================================
             // TOPIC
             // ======================================================
-
             buildTextField(
-              controller:
-                  topicController,
-              hint:
-                  "Example: AI Agents and PEAS",
-              icon:
-                  Icons.auto_awesome,
+              controller: topicController,
+              hint: "Example: AI Agents and PEAS",
+              icon: Icons.auto_awesome,
             ),
 
             const SizedBox(height: 24),
@@ -1688,15 +1385,12 @@ Lesson Plan
             // ======================================================
             // DURATION
             // ======================================================
-
             const Text(
               "Class duration",
               style: TextStyle(
                 fontSize: 15,
-                fontWeight:
-                    FontWeight.w700,
-                color:
-                    Color(0xFF393346),
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF393346),
               ),
             ),
 
@@ -1718,15 +1412,12 @@ Lesson Plan
             // ======================================================
             // LEVEL
             // ======================================================
-
             const Text(
               "Student level",
               style: TextStyle(
                 fontSize: 15,
-                fontWeight:
-                    FontWeight.w700,
-                color:
-                    Color(0xFF393346),
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF393346),
               ),
             ),
 
@@ -1747,15 +1438,12 @@ Lesson Plan
             // ======================================================
             // YEAR
             // ======================================================
-
             const Text(
               "Student year",
               style: TextStyle(
                 fontSize: 15,
-                fontWeight:
-                    FontWeight.w700,
-                color:
-                    Color(0xFF393346),
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF393346),
               ),
             ),
 
@@ -1777,56 +1465,34 @@ Lesson Plan
             // ======================================================
             // BUILD BUTTON
             // ======================================================
-
             SizedBox(
               width: double.infinity,
               height: 58,
-              child:
-                  ElevatedButton.icon(
-                onPressed:
-                    isGenerating
-                        ? null
-                        : generateLessonPlan,
-                style:
-                    ElevatedButton.styleFrom(
-                  backgroundColor:
-                      const Color(
-                    0xFF6B4FD3,
-                  ),
-                  foregroundColor:
-                      Colors.white,
+              child: ElevatedButton.icon(
+                onPressed: isGenerating ? null : generateLessonPlan,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6B4FD3),
+                  foregroundColor: Colors.white,
                   elevation: 0,
-                  shape:
-                      RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(
-                      16,
-                    ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 icon: isGenerating
                     ? const SizedBox(
                         width: 21,
                         height: 21,
-                        child:
-                            CircularProgressIndicator(
+                        child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color:
-                              Colors.white,
+                          color: Colors.white,
                         ),
                       )
-                    : const Icon(
-                        Icons.auto_awesome,
-                      ),
+                    : const Icon(Icons.auto_awesome),
                 label: Text(
-                  isGenerating
-                      ? "Building..."
-                      : "Build My Lesson",
-                  style:
-                      const TextStyle(
+                  isGenerating ? "Building..." : "Build My Lesson",
+                  style: const TextStyle(
                     fontSize: 16,
-                    fontWeight:
-                        FontWeight.bold,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
@@ -1835,37 +1501,26 @@ Lesson Plan
             // ======================================================
             // GENERATING
             // ======================================================
-
-            if (isGenerating)
-              buildGeneratingCard(),
+            if (isGenerating) buildGeneratingCard(),
 
             // ======================================================
             // RESULT
             // ======================================================
-
-            if (!isGenerating &&
-                generatedLessonPlan
-                    .trim()
-                    .isNotEmpty) ...[
+            if (!isGenerating && generatedLessonPlan.trim().isNotEmpty) ...[
               const SizedBox(height: 28),
 
               Row(
                 children: [
                   const Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           "✨ Your lesson is ready",
                           style: TextStyle(
                             fontSize: 21,
-                            fontWeight:
-                                FontWeight.bold,
-                            color:
-                                Color(
-                              0xFF29243B,
-                            ),
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF29243B),
                           ),
                         ),
                         SizedBox(height: 4),
@@ -1873,25 +1528,18 @@ Lesson Plan
                           "Ready to use in your classroom",
                           style: TextStyle(
                             fontSize: 13,
-                            color:
-                                Color(
-                              0xFF8B8695,
-                            ),
+                            color: Color(0xFF8B8695),
                           ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    tooltip:
-                        "Copy lesson plan",
-                    onPressed:
-                        copyLessonPlan,
-                    icon:
-                        const Icon(
+                    tooltip: "Copy lesson plan",
+                    onPressed: copyLessonPlan,
+                    icon: const Icon(
                       Icons.copy_outlined,
-                      color:
-                          Color(0xFF5E5869),
+                      color: Color(0xFF5E5869),
                     ),
                   ),
                 ],
@@ -1920,21 +1568,16 @@ Lesson Plan
 // AI LESSON PLAN HISTORY SCREEN
 // ==================================================================
 
-class AILessonPlanHistoryScreen
-    extends StatefulWidget {
-  const AILessonPlanHistoryScreen({
-    super.key,
-  });
+class AILessonPlanHistoryScreen extends StatefulWidget {
+  const AILessonPlanHistoryScreen({super.key});
 
   @override
   State<AILessonPlanHistoryScreen> createState() =>
       _AILessonPlanHistoryScreenState();
 }
 
-class _AILessonPlanHistoryScreenState
-    extends State<AILessonPlanHistoryScreen> {
-  final TextEditingController searchController =
-      TextEditingController();
+class _AILessonPlanHistoryScreenState extends State<AILessonPlanHistoryScreen> {
+  final TextEditingController searchController = TextEditingController();
 
   String searchText = "";
 
@@ -1946,10 +1589,7 @@ class _AILessonPlanHistoryScreenState
       if (!mounted) return;
 
       setState(() {
-        searchText =
-            searchController.text
-                .trim()
-                .toLowerCase();
+        searchText = searchController.text.trim().toLowerCase();
       });
     });
   }
@@ -1958,37 +1598,20 @@ class _AILessonPlanHistoryScreenState
   // FORMAT DATE
   // ============================================================
 
-  String formatDate(
-    Timestamp? timestamp,
-  ) {
+  String formatDate(Timestamp? timestamp) {
     if (timestamp == null) {
       return "Today";
     }
 
-    final DateTime date =
-        timestamp.toDate();
+    final DateTime date = timestamp.toDate();
 
-    final DateTime now =
-        DateTime.now();
+    final DateTime now = DateTime.now();
 
-    final DateTime today =
-        DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
+    final DateTime today = DateTime(now.year, now.month, now.day);
 
-    final DateTime lessonDay =
-        DateTime(
-      date.year,
-      date.month,
-      date.day,
-    );
+    final DateTime lessonDay = DateTime(date.year, date.month, date.day);
 
-    final int difference =
-        today
-            .difference(lessonDay)
-            .inDays;
+    final int difference = today.difference(lessonDay).inDays;
 
     if (difference <= 0) {
       return "Today";
@@ -2009,11 +1632,8 @@ class _AILessonPlanHistoryScreenState
   // DELETE ONE
   // ============================================================
 
-  Future<void> deleteLesson(
-    String planId,
-  ) async {
-    await AILessonPlanHistoryService
-        .deleteLessonPlan(planId);
+  Future<void> deleteLesson(String planId) async {
+    await AILessonPlanHistoryService.deleteLessonPlan(planId);
   }
 
   // ============================================================
@@ -2021,44 +1641,27 @@ class _AILessonPlanHistoryScreenState
   // ============================================================
 
   Future<void> confirmDeleteAll() async {
-    final bool? confirmed =
-        await showDialog<bool>(
+    final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            "Delete all history?",
-          ),
+          title: const Text("Delete all history?"),
           content: const Text(
             "All saved lesson plans will be permanently deleted.",
           ),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  false,
-                );
+                Navigator.pop(dialogContext, false);
               },
-              child: const Text(
-                "Cancel",
-              ),
+              child: const Text("Cancel"),
             ),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(
-                backgroundColor:
-                    Colors.red,
-              ),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  true,
-                );
+                Navigator.pop(dialogContext, true);
               },
-              child: const Text(
-                "Delete all",
-              ),
+              child: const Text("Delete all"),
             ),
           ],
         );
@@ -2070,28 +1673,20 @@ class _AILessonPlanHistoryScreenState
     }
 
     try {
-      await AILessonPlanHistoryService
-          .deleteAllLessonPlans();
+      await AILessonPlanHistoryService.deleteAllLessonPlans();
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "All lesson history deleted.",
-          ),
-        ),
+        const SnackBar(content: Text("All lesson history deleted.")),
       );
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "Unable to delete history.\n$e",
-          ),
-          backgroundColor:
-              Colors.red,
+          content: Text("Unable to delete history.\n$e"),
+          backgroundColor: Colors.red,
         ),
       );
     }
@@ -2101,48 +1696,26 @@ class _AILessonPlanHistoryScreenState
   // DELETE ONE DIALOG
   // ============================================================
 
-  Future<void> confirmDelete(
-    String planId,
-    String topic,
-  ) async {
-    final bool? confirmed =
-        await showDialog<bool>(
+  Future<void> confirmDelete(String planId, String topic) async {
+    final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            "Delete lesson?",
-          ),
-          content: Text(
-            'Delete "$topic" from your history?',
-          ),
+          title: const Text("Delete lesson?"),
+          content: Text('Delete "$topic" from your history?'),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  false,
-                );
+                Navigator.pop(dialogContext, false);
               },
-              child: const Text(
-                "Cancel",
-              ),
+              child: const Text("Cancel"),
             ),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(
-                backgroundColor:
-                    Colors.red,
-              ),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  true,
-                );
+                Navigator.pop(dialogContext, true);
               },
-              child: const Text(
-                "Delete",
-              ),
+              child: const Text("Delete"),
             ),
           ],
         );
@@ -2158,23 +1731,16 @@ class _AILessonPlanHistoryScreenState
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Lesson deleted.",
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Lesson deleted.")));
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "Unable to delete lesson.\n$e",
-          ),
-          backgroundColor:
-              Colors.red,
+          content: Text("Unable to delete lesson.\n$e"),
+          backgroundColor: Colors.red,
         ),
       );
     }
@@ -2184,165 +1750,88 @@ class _AILessonPlanHistoryScreenState
   // OPEN LESSON
   // ============================================================
 
-  void openLesson(
-    Map<String, dynamic> data,
-  ) {
-    Navigator.pop(
-      context,
-      data,
-    );
+  void openLesson(Map<String, dynamic> data) {
+    Navigator.pop(context, data);
   }
 
   // ============================================================
   // LESSON CARD
   // ============================================================
 
-  Widget buildLessonCard(
-    QueryDocumentSnapshot<
-            Map<String, dynamic>>
-        document,
-  ) {
-    final Map<String, dynamic> data =
-        document.data();
+  Widget buildLessonCard(QueryDocumentSnapshot<Map<String, dynamic>> document) {
+    final Map<String, dynamic> data = document.data();
 
-    final String topic =
-        (data['topic'] ??
-                'Untitled Lesson')
-            .toString();
+    final String topic = (data['topic'] ?? 'Untitled Lesson').toString();
 
-    final String className =
-        (data['className'] ?? '')
-            .toString();
+    final String className = (data['className'] ?? '').toString();
 
-    final String difficulty =
-        (data['difficulty'] ??
-                'Intermediate')
-            .toString();
+    final String difficulty = (data['difficulty'] ?? 'Intermediate').toString();
 
-    final String lessonPlan =
-        (data['lessonPlan'] ?? '')
-            .toString();
+    final String lessonPlan = (data['lessonPlan'] ?? '').toString();
 
-    final String searchableText =
-        "$topic $className $difficulty $lessonPlan"
-            .toLowerCase();
+    final String searchableText = "$topic $className $difficulty $lessonPlan"
+        .toLowerCase();
 
-    if (searchText.isNotEmpty &&
-        !searchableText.contains(
-          searchText,
-        )) {
+    if (searchText.isNotEmpty && !searchableText.contains(searchText)) {
       return const SizedBox.shrink();
     }
 
-    final int duration =
-        data['duration'] is int
-            ? data['duration'] as int
-            : int.tryParse(
-                  data['duration']
-                          ?.toString() ??
-                      '',
-                ) ??
-                45;
+    final int duration = data['duration'] is int
+        ? data['duration'] as int
+        : int.tryParse(data['duration']?.toString() ?? '') ?? 45;
 
     return Container(
-      margin:
-          const EdgeInsets.only(
-        bottom: 12,
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            BorderRadius.circular(18),
-        border: Border.all(
-          color:
-              const Color(0xFFE4DEEF),
-        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE4DEEF)),
         boxShadow: [
           BoxShadow(
-            color:
-                Colors.black.withValues(
-              alpha: 0.03,
-            ),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 10,
-            offset:
-                const Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ListTile(
-        contentPadding:
-            const EdgeInsets.fromLTRB(
-          16,
-          10,
-          8,
-          10,
-        ),
+        contentPadding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
         leading: Container(
           width: 46,
           height: 46,
           decoration: BoxDecoration(
-            color:
-                const Color(0xFF6B4FD3)
-                    .withValues(
-              alpha: 0.10,
-            ),
-            borderRadius:
-                BorderRadius.circular(
-              14,
-            ),
+            color: const Color(0xFF6B4FD3).withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(14),
           ),
-          child: const Icon(
-            Icons.menu_book_rounded,
-            color:
-                Color(0xFF6B4FD3),
-          ),
+          child: const Icon(Icons.menu_book_rounded, color: Color(0xFF6B4FD3)),
         ),
         title: Text(
           topic,
           maxLines: 2,
-          overflow:
-              TextOverflow.ellipsis,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontWeight:
-                FontWeight.bold,
+            fontWeight: FontWeight.bold,
             fontSize: 16,
-            color:
-                Color(0xFF29243B),
+            color: Color(0xFF29243B),
           ),
         ),
         subtitle: Padding(
-          padding:
-              const EdgeInsets.only(
-            top: 7,
-          ),
+          padding: const EdgeInsets.only(top: 7),
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
               if (className.isNotEmpty)
-                _historyTag(
-                  Icons.groups_rounded,
-                  className,
-                ),
-              _historyTag(
-                Icons.schedule_rounded,
-                "$duration min",
-              ),
-              _historyTag(
-                Icons.signal_cellular_alt_rounded,
-                difficulty,
-              ),
+                _historyTag(Icons.groups_rounded, className),
+              _historyTag(Icons.schedule_rounded, "$duration min"),
+              _historyTag(Icons.signal_cellular_alt_rounded, difficulty),
             ],
           ),
         ),
-        trailing:
-            PopupMenuButton<String>(
+        trailing: PopupMenuButton<String>(
           onSelected: (value) {
             if (value == "delete") {
-              confirmDelete(
-                document.id,
-                topic,
-              );
+              confirmDelete(document.id, topic);
             }
           },
           itemBuilder: (_) => const [
@@ -2350,10 +1839,7 @@ class _AILessonPlanHistoryScreenState
               value: "delete",
               child: Row(
                 children: [
-                  Icon(
-                    Icons.delete_outline,
-                    color: Colors.red,
-                  ),
+                  Icon(Icons.delete_outline, color: Colors.red),
                   SizedBox(width: 10),
                   Text("Delete"),
                 ],
@@ -2362,10 +1848,7 @@ class _AILessonPlanHistoryScreenState
           ],
         ),
         onTap: () {
-          openLesson({
-            ...data,
-            'id': document.id,
-          });
+          openLesson({...data, 'id': document.id});
         },
       ),
     );
@@ -2375,41 +1858,21 @@ class _AILessonPlanHistoryScreenState
   // HISTORY TAG
   // ============================================================
 
-  Widget _historyTag(
-    IconData icon,
-    String text,
-  ) {
+  Widget _historyTag(IconData icon, String text) {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color:
-            const Color(0xFFF5F2FA),
-        borderRadius:
-            BorderRadius.circular(8),
+        color: const Color(0xFFF5F2FA),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
-        mainAxisSize:
-            MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 13,
-            color:
-                const Color(0xFF746D80),
-          ),
+          Icon(icon, size: 13, color: const Color(0xFF746D80)),
           const SizedBox(width: 4),
           Text(
             text,
-            style:
-                const TextStyle(
-              fontSize: 11,
-              color:
-                  Color(0xFF746D80),
-            ),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF746D80)),
           ),
         ],
       ),
@@ -2423,54 +1886,40 @@ class _AILessonPlanHistoryScreenState
   Widget buildEmptyState() {
     return Center(
       child: Padding(
-        padding:
-            const EdgeInsets.symmetric(
-          horizontal: 30,
-          vertical: 70,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 70),
         child: Column(
           children: [
             Container(
               width: 80,
               height: 80,
               decoration: BoxDecoration(
-                color:
-                    const Color(0xFF6B4FD3)
-                        .withValues(
-                  alpha: 0.10,
-                ),
+                color: const Color(0xFF6B4FD3).withValues(alpha: 0.10),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
                 Icons.history_rounded,
                 size: 40,
-                color:
-                    Color(0xFF6B4FD3),
+                color: Color(0xFF6B4FD3),
               ),
             ),
             const SizedBox(height: 20),
             const Text(
               "No lesson plans yet",
-              textAlign:
-                  TextAlign.center,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 20,
-                fontWeight:
-                    FontWeight.bold,
-                color:
-                    Color(0xFF29243B),
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF29243B),
               ),
             ),
             const SizedBox(height: 8),
             const Text(
               "Your generated lesson plans will appear here automatically.",
-              textAlign:
-                  TextAlign.center,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color:
-                    Color(0xFF817B8F),
+                color: Color(0xFF817B8F),
               ),
             ),
           ],
@@ -2486,30 +1935,20 @@ class _AILessonPlanHistoryScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF7F5FC),
+      backgroundColor: const Color(0xFFF7F5FC),
       appBar: AppBar(
-        backgroundColor:
-            const Color(0xFF6B4FD3),
-        foregroundColor:
-            Colors.white,
+        backgroundColor: const Color(0xFF6B4FD3),
+        foregroundColor: Colors.white,
         elevation: 0,
         title: const Text(
           "Lesson History",
-          style: TextStyle(
-            fontWeight:
-                FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            tooltip:
-                "Delete all history",
-            icon: const Icon(
-              Icons.delete_sweep_outlined,
-            ),
-            onPressed:
-                confirmDeleteAll,
+            tooltip: "Delete all history",
+            icon: const Icon(Icons.delete_sweep_outlined),
+            onPressed: confirmDeleteAll,
           ),
         ],
       ),
@@ -2520,78 +1959,38 @@ class _AILessonPlanHistoryScreenState
           // ========================================================
 
           Padding(
-            padding:
-                const EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              10,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
             child: TextField(
-              controller:
-                  searchController,
-              textInputAction:
-                  TextInputAction.search,
-              decoration:
-                  InputDecoration(
-                hintText:
-                    "Search lesson plans...",
-                prefixIcon:
-                    const Icon(
+              controller: searchController,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: "Search lesson plans...",
+                prefixIcon: const Icon(
                   Icons.search_rounded,
-                  color:
-                      Color(0xFF6B4FD3),
+                  color: Color(0xFF6B4FD3),
                 ),
-                suffixIcon:
-                    searchText.isNotEmpty
-                        ? IconButton(
-                            icon:
-                                const Icon(
-                              Icons.clear,
-                            ),
-                            onPressed: () {
-                              searchController
-                                  .clear();
-                            },
-                          )
-                        : null,
+                suffixIcon: searchText.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          searchController.clear();
+                        },
+                      )
+                    : null,
                 filled: true,
-                fillColor:
-                    Colors.white,
-                border:
-                    OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(
-                    16,
-                  ),
-                  borderSide:
-                      const BorderSide(
-                    color:
-                        Color(0xFFE1DCEC),
-                  ),
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Color(0xFFE1DCEC)),
                 ),
-                enabledBorder:
-                    OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(
-                    16,
-                  ),
-                  borderSide:
-                      const BorderSide(
-                    color:
-                        Color(0xFFE1DCEC),
-                  ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Color(0xFFE1DCEC)),
                 ),
-                focusedBorder:
-                    OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(
-                    16,
-                  ),
-                  borderSide:
-                      const BorderSide(
-                    color:
-                        Color(0xFF6B4FD3),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF6B4FD3),
                     width: 1.5,
                   ),
                 ),
@@ -2602,67 +2001,42 @@ class _AILessonPlanHistoryScreenState
           // ========================================================
           // HISTORY LIST
           // ========================================================
-
           Expanded(
-            child: StreamBuilder<
-                QuerySnapshot<
-                    Map<String, dynamic>>>(
-              stream:
-                  AILessonPlanHistoryService
-                      .lessonPlanStream(),
-              builder:
-                  (context, snapshot) {
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: AILessonPlanHistoryService.lessonPlanStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child:
-                        CircularProgressIndicator(
-                      color:
-                          Color(0xFF6B4FD3),
-                    ),
+                    child: CircularProgressIndicator(color: Color(0xFF6B4FD3)),
                   );
                 }
 
                 if (snapshot.hasError) {
                   return Center(
                     child: Padding(
-                      padding:
-                          const EdgeInsets.all(
-                        24,
-                      ),
+                      padding: const EdgeInsets.all(24),
                       child: Column(
-                        mainAxisSize:
-                            MainAxisSize.min,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
                             Icons.error_outline,
                             size: 45,
                             color: Colors.red,
                           ),
-                          const SizedBox(
-                            height: 12,
-                          ),
+                          const SizedBox(height: 12),
                           const Text(
                             "Unable to load history.",
-                            style:
-                                TextStyle(
-                              fontWeight:
-                                  FontWeight.bold,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
                               fontSize: 17,
                             ),
                           ),
-                          const SizedBox(
-                            height: 6,
-                          ),
+                          const SizedBox(height: 6),
                           Text(
-                            snapshot.error
-                                .toString(),
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                const TextStyle(
-                              color:
-                                  Colors.grey,
+                            snapshot.error.toString(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.grey,
                               fontSize: 12,
                             ),
                           ),
@@ -2672,58 +2046,38 @@ class _AILessonPlanHistoryScreenState
                   );
                 }
 
-                final List<
-                        QueryDocumentSnapshot<
-                            Map<String, dynamic>>>
-                    documents =
-                    snapshot.data?.docs ?? [];
+                final List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                documents = snapshot.data?.docs ?? [];
 
                 // ==================================================
                 // SEARCH
                 // ==================================================
 
-                final List<
-                        QueryDocumentSnapshot<
-                            Map<String, dynamic>>>
-                    visibleDocuments =
-                    documents.where((document) {
-                  final Map<String, dynamic>
-                      data =
-                      document.data();
+                final List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                visibleDocuments = documents.where((document) {
+                  final Map<String, dynamic> data = document.data();
 
-                  final String topic =
-                      (data['topic'] ?? '')
-                          .toString()
-                          .toLowerCase();
+                  final String topic = (data['topic'] ?? '')
+                      .toString()
+                      .toLowerCase();
 
-                  final String className =
-                      (data['className'] ?? '')
-                          .toString()
-                          .toLowerCase();
+                  final String className = (data['className'] ?? '')
+                      .toString()
+                      .toLowerCase();
 
-                  final String difficulty =
-                      (data['difficulty'] ?? '')
-                          .toString()
-                          .toLowerCase();
+                  final String difficulty = (data['difficulty'] ?? '')
+                      .toString()
+                      .toLowerCase();
 
-                  final String lessonPlan =
-                      (data['lessonPlan'] ?? '')
-                          .toString()
-                          .toLowerCase();
+                  final String lessonPlan = (data['lessonPlan'] ?? '')
+                      .toString()
+                      .toLowerCase();
 
                   return searchText.isEmpty ||
-                      topic.contains(
-                        searchText,
-                      ) ||
-                      className.contains(
-                        searchText,
-                      ) ||
-                      difficulty.contains(
-                        searchText,
-                      ) ||
-                      lessonPlan.contains(
-                        searchText,
-                      );
+                      topic.contains(searchText) ||
+                      className.contains(searchText) ||
+                      difficulty.contains(searchText) ||
+                      lessonPlan.contains(searchText);
                 }).toList();
 
                 if (documents.isEmpty) {
@@ -2733,44 +2087,28 @@ class _AILessonPlanHistoryScreenState
                 if (visibleDocuments.isEmpty) {
                   return Center(
                     child: Padding(
-                      padding:
-                          const EdgeInsets.all(
-                        30,
-                      ),
+                      padding: const EdgeInsets.all(30),
                       child: Column(
-                        mainAxisSize:
-                            MainAxisSize.min,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           const Icon(
                             Icons.search_off_rounded,
                             size: 48,
-                            color:
-                                Color(0xFF9B96A8),
+                            color: Color(0xFF9B96A8),
                           ),
-                          const SizedBox(
-                            height: 12,
-                          ),
+                          const SizedBox(height: 12),
                           const Text(
                             "No matching lessons",
-                            style:
-                                TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
-                              fontWeight:
-                                  FontWeight.bold,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(
-                            height: 6,
-                          ),
+                          const SizedBox(height: 6),
                           const Text(
                             "Try another topic, year, level or keyword.",
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                TextStyle(
-                              color:
-                                  Colors.grey,
-                            ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey),
                           ),
                         ],
                       ),
@@ -2778,83 +2116,53 @@ class _AILessonPlanHistoryScreenState
                   );
                 }
 
-                final Map<String,
-                        List<
-                            QueryDocumentSnapshot<
-                                Map<String,
-                                    dynamic>>>>
-                    grouped = {
+                final Map<
+                  String,
+                  List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                >
+                grouped = {
                   "Today": [],
                   "Yesterday": [],
                   "Previous 7 Days": [],
                   "Older": [],
                 };
 
-                for (final document
-                    in visibleDocuments) {
-                  final Map<String, dynamic>
-                      data =
-                      document.data();
+                for (final document in visibleDocuments) {
+                  final Map<String, dynamic> data = document.data();
 
-                  final Timestamp? timestamp =
-                      data['updatedAt']
-                              is Timestamp
-                          ? data['updatedAt']
-                              as Timestamp
-                          : null;
+                  final Timestamp? timestamp = data['updatedAt'] is Timestamp
+                      ? data['updatedAt'] as Timestamp
+                      : null;
 
-                  final String group =
-                      formatDate(timestamp);
+                  final String group = formatDate(timestamp);
 
-                  grouped[group]!.add(
-                    document,
-                  );
+                  grouped[group]!.add(document);
                 }
 
                 return ListView(
-                  padding:
-                      const EdgeInsets.fromLTRB(
-                    16,
-                    8,
-                    16,
-                    30,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
                   children: [
-                    for (final group
-                        in [
+                    for (final group in [
                       "Today",
                       "Yesterday",
                       "Previous 7 Days",
                       "Older",
                     ])
-                      if (grouped[group]!
-                          .isNotEmpty) ...[
+                      if (grouped[group]!.isNotEmpty) ...[
                         Padding(
-                          padding:
-                              const EdgeInsets.only(
-                            top: 12,
-                            bottom: 10,
-                          ),
+                          padding: const EdgeInsets.only(top: 12, bottom: 10),
                           child: Text(
                             group,
-                            style:
-                                const TextStyle(
+                            style: const TextStyle(
                               fontSize: 15,
-                              fontWeight:
-                                  FontWeight.bold,
-                              color:
-                                  Color(0xFF514A5E),
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF514A5E),
                             ),
                           ),
                         ),
-                        ...grouped[group]!
-                            .map(
-                          (document) {
-                            return buildLessonCard(
-                              document,
-                            );
-                          },
-                        ),
+                        ...grouped[group]!.map((document) {
+                          return buildLessonCard(document);
+                        }),
                       ],
                   ],
                 );

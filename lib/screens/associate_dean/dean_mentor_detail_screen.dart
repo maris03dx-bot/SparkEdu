@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DeanMentorDetailScreen extends StatelessWidget {
   final Map<String, dynamic> mentorData;

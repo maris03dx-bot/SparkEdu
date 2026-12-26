@@ -1,33 +1,26 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../services/spark_ai_service.dart';
 
 class AIAnswerEvaluatorScreen extends StatefulWidget {
-  const AIAnswerEvaluatorScreen({
-    super.key,
-  });
+  const AIAnswerEvaluatorScreen({super.key});
 
   @override
   State<AIAnswerEvaluatorScreen> createState() =>
       _AIAnswerEvaluatorScreenState();
 }
 
-class _AIAnswerEvaluatorScreenState
-    extends State<AIAnswerEvaluatorScreen> {
-  final TextEditingController subjectController =
-      TextEditingController();
+class _AIAnswerEvaluatorScreenState extends State<AIAnswerEvaluatorScreen> {
+  final TextEditingController subjectController = TextEditingController();
 
-  final TextEditingController questionController =
-      TextEditingController();
+  final TextEditingController questionController = TextEditingController();
 
-  final TextEditingController marksController =
-      TextEditingController();
+  final TextEditingController marksController = TextEditingController();
 
   final TextEditingController expectedAnswerController =
       TextEditingController();
 
-  final TextEditingController studentAnswerController =
-      TextEditingController();
+  final TextEditingController studentAnswerController = TextEditingController();
 
   bool isEvaluating = false;
   String evaluationResult = '';
@@ -48,10 +41,8 @@ class _AIAnswerEvaluatorScreenState
     final subject = subjectController.text.trim();
     final question = questionController.text.trim();
     final marks = marksController.text.trim();
-    final expectedAnswer =
-        expectedAnswerController.text.trim();
-    final studentAnswer =
-        studentAnswerController.text.trim();
+    final expectedAnswer = expectedAnswerController.text.trim();
+    final studentAnswer = studentAnswerController.text.trim();
 
     if (subject.isEmpty ||
         question.isEmpty ||
@@ -60,9 +51,7 @@ class _AIAnswerEvaluatorScreenState
         studentAnswer.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Please fill in all fields before evaluating.',
-          ),
+          content: Text('Please fill in all fields before evaluating.'),
         ),
       );
       return;
@@ -74,7 +63,8 @@ class _AIAnswerEvaluatorScreenState
     });
 
     try {
-      final prompt = '''
+      final prompt =
+          '''
 You are an AI answer evaluator for a college teacher.
 
 Evaluate the student's answer carefully and fairly.
@@ -129,7 +119,7 @@ Use simple plain text and bullet points with •.
 Be fair. Do not award marks only because the answer is long.
 ''';
 
-      final result = await SparkAIService.askAI(
+      final result = await SparkAIService.generateAcademicContent(
         prompt: prompt,
       );
 
@@ -146,13 +136,9 @@ Be fair. Do not award marks only because the answer is long.
         isEvaluating = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Evaluation failed: $e',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Evaluation failed: $e')));
     }
   }
 
@@ -177,9 +163,7 @@ Be fair. Do not award marks only because the answer is long.
     TextInputType? keyboardType,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(
-        bottom: 16,
-      ),
+      padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
         controller: controller,
         maxLines: maxLines,
@@ -189,27 +173,14 @@ Be fair. Do not award marks only because the answer is long.
           hintText: hint,
           prefixIcon: Icon(icon),
           alignLabelWithHint: maxLines > 1,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(
-              14,
-            ),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(
-              14,
-            ),
-            borderSide: BorderSide(
-              color: Colors.grey.shade300,
-            ),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade300),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(
-              14,
-            ),
-            borderSide: const BorderSide(
-              color: Color(0xFF7C3AED),
-              width: 2,
-            ),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF7C3AED), width: 2),
           ),
           filled: true,
           fillColor: Colors.white,
@@ -223,23 +194,15 @@ Be fair. Do not award marks only because the answer is long.
     return Scaffold(
       backgroundColor: const Color(0xFFFFF9FF),
       appBar: AppBar(
-        title: const Text(
-          'AI Answer Evaluator',
-        ),
+        title: const Text('AI Answer Evaluator'),
         backgroundColor: const Color(0xFF7C3AED),
         foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          16,
-          18,
-          16,
-          30,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ==================================================
             // HEADER
@@ -247,34 +210,20 @@ Be fair. Do not award marks only because the answer is long.
 
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(
-                20,
-              ),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF7C3AED),
-                    Color(0xFF9333EA),
-                  ],
+                  colors: [Color(0xFF7C3AED), Color(0xFF9333EA)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(
-                  20,
-                ),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: const Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.fact_check_rounded,
-                    color: Colors.white,
-                    size: 38,
-                  ),
-                  SizedBox(
-                    height: 12,
-                  ),
+                  Icon(Icons.fact_check_rounded, color: Colors.white, size: 38),
+                  SizedBox(height: 12),
                   Text(
                     'Evaluate Student Answers',
                     style: TextStyle(
@@ -283,9 +232,7 @@ Be fair. Do not award marks only because the answer is long.
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(
-                    height: 7,
-                  ),
+                  SizedBox(height: 7),
                   Text(
                     'Get marks, evaluation and meaningful feedback with SparkAI.',
                     style: TextStyle(
@@ -298,21 +245,14 @@ Be fair. Do not award marks only because the answer is long.
               ),
             ),
 
-            const SizedBox(
-              height: 24,
-            ),
+            const SizedBox(height: 24),
 
             const Text(
               'Question Details',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
-            const SizedBox(
-              height: 14,
-            ),
+            const SizedBox(height: 14),
 
             buildInputField(
               controller: subjectController,
@@ -345,21 +285,14 @@ Be fair. Do not award marks only because the answer is long.
               maxLines: 6,
             ),
 
-            const SizedBox(
-              height: 6,
-            ),
+            const SizedBox(height: 6),
 
             const Text(
               'Student Answer',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
-            const SizedBox(
-              height: 14,
-            ),
+            const SizedBox(height: 14),
 
             buildInputField(
               controller: studentAnswerController,
@@ -369,84 +302,50 @@ Be fair. Do not award marks only because the answer is long.
               maxLines: 10,
             ),
 
-            const SizedBox(
-              height: 4,
-            ),
+            const SizedBox(height: 4),
 
             // ==================================================
             // BUTTONS
             // ==================================================
-
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed:
-                        isEvaluating ? null : clearAll,
-                    icon: const Icon(
-                      Icons.clear_rounded,
-                    ),
-                    label: const Text(
-                      'Clear',
-                    ),
+                    onPressed: isEvaluating ? null : clearAll,
+                    icon: const Icon(Icons.clear_rounded),
+                    label: const Text('Clear'),
                     style: OutlinedButton.styleFrom(
-                      padding:
-                          const EdgeInsets.symmetric(
-                        vertical: 15,
-                      ),
-                      shape:
-                          RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(
-                  width: 12,
-                ),
+                const SizedBox(width: 12),
                 Expanded(
                   flex: 2,
                   child: ElevatedButton.icon(
-                    onPressed:
-                        isEvaluating
-                            ? null
-                            : evaluateAnswer,
+                    onPressed: isEvaluating ? null : evaluateAnswer,
                     icon: isEvaluating
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child:
-                                CircularProgressIndicator(
+                            child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(
-                            Icons.auto_awesome,
-                          ),
+                        : const Icon(Icons.auto_awesome),
                     label: Text(
-                      isEvaluating
-                          ? 'Evaluating...'
-                          : 'Evaluate with SparkAI',
+                      isEvaluating ? 'Evaluating...' : 'Evaluate with SparkAI',
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          const Color(0xFF7C3AED),
-                      foregroundColor:
-                          Colors.white,
-                      padding:
-                          const EdgeInsets.symmetric(
-                        vertical: 15,
-                      ),
-                      shape:
-                          RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          14,
-                        ),
+                      backgroundColor: const Color(0xFF7C3AED),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                   ),
@@ -457,65 +356,40 @@ Be fair. Do not award marks only because the answer is long.
             // ==================================================
             // RESULT
             // ==================================================
-
             if (evaluationResult.isNotEmpty) ...[
-              const SizedBox(
-                height: 28,
-              ),
+              const SizedBox(height: 28),
 
               Row(
                 children: [
-                  const Icon(
-                    Icons.auto_awesome,
-                    color: Color(0xFF7C3AED),
-                  ),
-                  const SizedBox(
-                    width: 8,
-                  ),
+                  const Icon(Icons.auto_awesome, color: Color(0xFF7C3AED)),
+                  const SizedBox(width: 8),
                   const Text(
                     'SparkAI Evaluation',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
 
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
 
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(
-                  18,
-                ),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius:
-                      BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.grey.shade200,
-                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.grey.shade200),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black
-                          .withValues(alpha: 0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
-                      offset: const Offset(
-                        0,
-                        4,
-                      ),
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: SelectableText(
                   evaluationResult,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    height: 1.6,
-                  ),
+                  style: const TextStyle(fontSize: 15, height: 1.6),
                 ),
               ),
             ],

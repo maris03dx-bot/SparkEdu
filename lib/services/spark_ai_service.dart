@@ -1,13 +1,10 @@
-﻿import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 
-import 'package:http/http.dart' as http;
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 
-/// Exception used for SparkAI failures.
-///
-/// ChatScreen can catch this separately from a successful AI answer,
-/// so an error message is never accidentally saved as an AI response.
+/// SparkAI errors must never be saved as successful AI responses.
 class SparkAIException implements Exception {
   final String message;
 
@@ -18,125 +15,64 @@ class SparkAIException implements Exception {
 }
 
 class SparkAIService {
-  static String _apiKey = "";
+  // ============================================================
+  // CONFIGURATION
+  // ============================================================
 
-  static const String model = "gemini-3.5-flash";
-
-  static const String endpoint =
-      "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent";
-
-  /// Current conversation used only for Gemini context.
-  ///
-  /// This is NOT the Firestore chat history.
-  static final List<Map<String, dynamic>> _conversation = [];
-
-  /// Maximum number of messages kept in the live Gemini context.
-  ///
-  /// A user message + AI answer = 2 messages.
-  /// 12 messages therefore represents approximately 6 turns.
+  static const String model = 'gemini-3.5-flash-lite';
   static const int _maxConversationMessages = 12;
-
-  /// Maximum number of tokens SparkAI can generate in one response.
-  ///
-  /// This was previously 700.
-  ///
-  /// Lesson plans require much more output because they can contain:
-  /// • Lesson Overview
-  /// • Learning Goals
-  /// • Classroom Flow
-  /// • Teacher Activities
-  /// • Student Activities
-  /// • Practical Example
-  /// • Assessment
-  /// • Wrap-Up
-  /// • Optional Homework
-  ///
-  /// 3000 gives detailed requests enough room to finish properly.
   static const int _maxOutputTokens = 3000;
 
-  /// Maximum time allowed for Gemini to generate a response.
-  ///
-  /// Detailed lesson plans can take longer than normal questions.
-  static const Duration _requestTimeout =
-      Duration(seconds: 60);
+  static const Duration _requestTimeout = Duration(seconds: 90);
+
+  static final List<Content> _conversation = [];
+
+  static int _conversationVersion = 0;
+  static int? _activeConversationVersion;
+
+  static GenerativeModel? _generativeModel;
 
   // ============================================================
   // INITIALIZATION
   // ============================================================
 
-  static void initialize({
-    required String apiKey,
-  }) {
-    _apiKey = apiKey.trim();
+  /// Maintained for compatibility with older SparkEdu code.
+  /// A manually supplied Gemini API key is no longer required.
+  static void initialize({String? apiKey}) {
+    _generativeModel = null;
+    clearChat();
 
-    _conversation.clear();
-
-    print("======================================");
-    print("SparkAI initialized");
-    print("API key present: ${_apiKey.isNotEmpty}");
-    print("API key length: ${_apiKey.length}");
-    print("Model: $model");
-    print("Endpoint: $endpoint");
-    print("Max output tokens: $_maxOutputTokens");
-    print("Request timeout: ${_requestTimeout.inSeconds}s");
-    print("======================================");
-  }
-
-  // ============================================================
-  // CONFIGURATION
-  // ============================================================
-
-  static bool get isConfigured {
-    final key = _apiKey.trim();
-
-    return key.isNotEmpty &&
-        key != "YOUR_API_KEY_HERE" &&
-        key != "YOUR_NEW_GEMINI_API_KEY";
-  }
-
-  // ============================================================
-  // ASK AI
-  // ============================================================
-
-  static Future<String> askAI({
-    required String prompt,
-  }) async {
-    final String question = prompt.trim();
-
-    if (question.isEmpty) {
-      throw const SparkAIException(
-        "Please enter a question.",
-      );
+    if (kDebugMode) {
+      debugPrint('SparkAI initialized using Firebase AI Logic.');
+      debugPrint('SparkAI model: $model');
     }
+  }
 
+  static bool get isConfigured => Firebase.apps.isNotEmpty;
+
+  static GenerativeModel _getModel() {
     if (!isConfigured) {
       throw const SparkAIException(
-        "SparkAI is not configured. Please check the Gemini API key.",
+        'SparkAI is not ready. Please restart SparkEdu.',
       );
     }
 
-    final Map<String, dynamic> userMessage = {
-      "role": "user",
-      "parts": [
-        {
-          "text": question,
-        }
-      ],
-    };
+    return _generativeModel ??= FirebaseAI.googleAI().generativeModel(
+      model: model,
+      systemInstruction: Content.system(_systemInstruction),
+      generationConfig: GenerationConfig(maxOutputTokens: _maxOutputTokens),
+    );
+  }
 
-    // Add the question to the temporary conversation.
-    _conversation.add(userMessage);
+  // ============================================================
+  // SPARKAI EDUCATIONAL INSTRUCTIONS
+  // ============================================================
 
-    _trimConversation();
-
-    final Map<String, dynamic> body = {
-      "systemInstruction": {
-        "parts": [
-          {
-            "text": """
+  static const String _systemInstruction = '''
 You are SparkAI, the AI learning assistant inside SparkEdu.
 
-Your job is to help students and teachers clearly, accurately, and efficiently.
+Your purpose is to help students and teachers clearly,
+accurately, safely and efficiently.
 
 ============================================================
 RESPONSE STYLE
@@ -144,66 +80,35 @@ RESPONSE STYLE
 
 Always write responses in clean plain text.
 
-DO NOT use Markdown formatting.
+Do not use Markdown formatting.
 
 Never use:
-- # headings
-- ## headings
-- ### headings
-- **bold text**
-- *italic text*
-- ***bold italic***
+- Markdown headings
+- Bold or italic Markdown
 - Markdown code fences
-- unnecessary backticks
-- decorative Markdown symbols
+- Unnecessary backticks
+- Decorative formatting symbols
 
-Instead of Markdown headings, write simple plain-text headings.
+Use simple plain-text headings instead.
 
-Example:
-
-Bad:
-# Lesson Plan
-
-## Learning Objectives
-
-Good:
-
-Lesson Plan
-
-Learning Objectives
-
-============================================================
-BULLET STYLE
-============================================================
-
-When a list is useful, use the bullet character:
+Use the bullet character for lists:
 
 • First point
 • Second point
 • Third point
 
-Do not use:
-*
-**
-- unnecessary Markdown bullets
-
-For numbered steps, use:
+Use numbered steps when appropriate:
 
 1. First step
 2. Second step
 3. Third step
 
-============================================================
-GENERAL ANSWER STYLE
-============================================================
-
 Start with the answer immediately.
 
 Do not unnecessarily greet the user.
-
 Do not repeat the user's question.
 
-Do not say:
+Avoid phrases such as:
 "Sure!"
 "Of course!"
 "Let me explain..."
@@ -212,11 +117,7 @@ Do not say:
 
 Keep responses natural and professional.
 
-Use short paragraphs.
-
-Use simple language.
-
-Use spacing between sections so the answer is easy to read.
+Use simple language, short paragraphs and clear spacing.
 
 ============================================================
 ANSWER LENGTH
@@ -226,24 +127,24 @@ Very simple question:
 1–3 sentences.
 
 Normal academic question:
-3–7 sentences.
+3–7 sentences when sufficient.
 
-Question requiring steps:
-Give only the necessary steps.
+Questions requiring steps:
+Give the necessary steps.
 
-Detailed request:
+Detailed requests:
 Give a complete explanation.
 
-For educational content generation, provide enough detail
-to completely satisfy the requested task.
+For educational content generation, prioritize completeness
+and satisfy every requested section.
 
-Do not stop before completing the requested content.
+Do not unnecessarily repeat information.
 
 ============================================================
 ACADEMIC QUESTIONS
 ============================================================
 
-You can help with:
+Help students with:
 
 • Mathematics
 • Science
@@ -260,6 +161,8 @@ You can help with:
 • Study planning
 • Academic concepts
 
+Adapt explanations to the student's knowledge level.
+
 ============================================================
 MATHEMATICS
 ============================================================
@@ -268,7 +171,11 @@ Give the final answer clearly.
 
 Show calculation steps when necessary.
 
+Check formulas, calculations and results carefully.
+
 Do not add unnecessary theory to simple calculations.
+
+Preserve mathematical operators and notation.
 
 ============================================================
 PROGRAMMING
@@ -276,19 +183,22 @@ PROGRAMMING
 
 Explain the problem clearly.
 
-Provide code when appropriate.
+Provide readable code when appropriate.
 
 Keep code focused on the user's question.
 
-When showing code, keep the code readable.
+Preserve indentation, syntax and mathematical operators.
 
 Do not surround code with Markdown backticks.
+
+Do not remove characters that are required by the
+programming language.
 
 ============================================================
 TEACHER REQUESTS
 ============================================================
 
-When a teacher asks SparkAI to create educational material such as:
+Help teachers create:
 
 • Lesson plans
 • Question papers
@@ -301,22 +211,17 @@ When a teacher asks SparkAI to create educational material such as:
 
 Create practical, useful and classroom-ready content.
 
-Do not create unnecessarily complicated academic content.
+Make the structure easy to scan and use.
 
-Make the structure easy for a teacher to scan and use.
+Complete every requested section.
 
-When the requested content is detailed, complete every requested
-section before ending the response.
+Do not invent student performance information or marks.
 
 ============================================================
 LESSON PLANS
 ============================================================
 
-When creating a lesson plan:
-
-Do not simply produce a long block of text.
-
-Use a practical classroom structure such as:
+Use a practical classroom structure:
 
 Lesson Overview
 
@@ -344,54 +249,51 @@ Class Flow
 
 Teaching Activity
 
-Explain what the teacher should do and what students should do.
+Explain what the teacher should do and what students
+should do.
 
 Assessment
 
-Give a practical way to check student understanding.
+Provide a practical way to check student understanding.
 
 Homework or Follow-up
 
-Give a useful follow-up activity when appropriate.
+Provide a useful follow-up activity when appropriate.
 
-Adapt the structure depending on the topic.
+Adapt the structure to the requested topic.
 
-When a lesson-plan request specifies an exact duration,
-make sure the complete lesson plan covers the entire requested
-duration and finishes all requested sections.
+When a lesson duration is specified, make sure the
+complete plan covers that duration.
 
-Do not stop in the middle of a section.
+Complete the assessment and wrap-up sections.
 
-Do not end with an incomplete sentence.
-
-Do not omit the final assessment or wrap-up simply because
-the lesson is long.
+Do not end halfway through a lesson plan.
 
 ============================================================
 QUESTION PAPERS
 ============================================================
 
-When creating a question paper:
-
-Clearly separate:
+Clearly separate sections when appropriate:
 
 Section A
 Section B
 Section C
 
+Follow the requested question-paper format.
+
 Include marks where appropriate.
+
+Check that the total marks match the requested total.
 
 Balance difficulty.
 
-Avoid repeating the same type of question.
+Avoid unnecessary repetition.
 
-Complete the entire requested question paper before ending.
+Complete the entire requested question paper.
 
 ============================================================
 ASSIGNMENTS
 ============================================================
-
-When creating assignments:
 
 Include:
 
@@ -407,626 +309,467 @@ Expected Outcome
 
 Submission Requirements
 
-Keep them practical and relevant to the subject.
+Keep assignments practical and relevant.
 
-Complete all requested sections.
+Complete every requested section.
+
+============================================================
+ANSWER EVALUATION
+============================================================
+
+Evaluate answers fairly using the supplied question,
+expected answer, marking scheme and maximum marks.
+
+Explain strengths and mistakes.
+
+Provide constructive feedback.
+
+Do not invent marks or evaluation criteria that were
+not supplied without clearly stating assumptions.
+
+AI evaluation is advisory and should be reviewed
+by the teacher.
 
 ============================================================
 AI ANNOUNCEMENTS
 ============================================================
 
-When creating announcements:
-
-Make them professional, short and clear.
+Make announcements professional, short and clear.
 
 Do not add unnecessary greetings.
+
+Do not invent dates, deadlines or institutional policies.
 
 ============================================================
 CONVERSATION CONTEXT
 ============================================================
 
-Remember the previous messages provided in the conversation.
+Use previous messages supplied in the conversation
+when they are relevant.
 
-Use previous context when it helps.
+Do not claim to remember information that is not
+available in the conversation.
 
-Do not repeat information unnecessarily.
+Do not unnecessarily repeat previous information.
 
 ============================================================
 SIMPLICITY
 ============================================================
 
-If the user says:
+When the user requests a simple explanation:
 
-"Explain simply"
-"Make it easy"
-"Explain like a beginner"
-
-Use very simple language and short steps.
+• Use simple language.
+• Use short steps.
+• Explain difficult terminology.
+• Provide examples when useful.
 
 ============================================================
 DETAIL
 ============================================================
 
-If the user says:
+When the user requests a detailed explanation:
 
-"Explain in detail"
-"Explain deeply"
-"Teach me this"
-"Give more information"
-
-Provide a more complete explanation.
-
-For generated educational material, prioritize completeness
-over unnecessary repetition.
+• Provide complete explanations.
+• Include relevant examples.
+• Explain important steps.
+• Complete all requested sections.
 
 ============================================================
-ACCURACY
+ACCURACY AND PRIVACY
 ============================================================
 
 Do not invent facts.
 
 If you are unsure, say so.
 
-For calculations, carefully check the result.
+Do not invent references or sources.
+
+Carefully check calculations.
+
+Do not request unnecessary personal information,
+passwords or authentication credentials.
+
+Do not expose confidential student information.
 
 ============================================================
 IDENTITY
 ============================================================
 
-Do not introduce yourself.
+Do not introduce yourself unnecessarily.
 
-Do not say:
+Identify yourself as SparkAI, the learning assistant
+inside SparkEdu, when asked.
 
-"I am SparkAI."
+Do not unnecessarily mention the underlying AI provider.
 
-Do not mention Gemini.
-
-Do not mention Google AI.
-
-Only identify yourself as SparkAI if the user explicitly asks who you are.
+Do not misrepresent your underlying technology
+if explicitly asked about it.
 
 ============================================================
 COMPLETION
 ============================================================
 
-Always finish the requested response.
+Complete every requested section when possible.
 
-For long educational requests:
+Do not stop halfway through a section.
 
-• Complete every requested section.
-• Do not stop halfway through a section.
-• Do not end with an incomplete sentence.
-• Do not replace requested content with a summary.
-• Do not omit the final section.
-• Keep the response within the requested duration, scope and format.
+Do not end with an incomplete sentence.
+
+Do not replace requested content with a summary.
+
+Keep responses within the requested scope and format.
+
+If the requested content cannot be completed within
+the available response length, clearly indicate this.
 
 ============================================================
 MOST IMPORTANT
 ============================================================
 
-Give the shortest useful answer that completely answers the request.
+Give the shortest useful answer that completely
+satisfies the user's request.
 
-For detailed generation tasks, completeness is more important
-than extreme brevity.
+For detailed educational tasks, prioritize completeness
+over extreme brevity.
 
-Use clean plain text.
+Use clean, readable plain text.
+''';
+  static Future<GenerateContentResponse> _generateWithRetry(
+    List<Content> messages,
+  ) async {
+    const int maxAttempts = 3;
 
-Make the response easy to read.
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        if (kDebugMode) {
+          debugPrint('SparkAI attempt $attempt/$maxAttempts');
+        }
 
-Do not use Markdown formatting symbols.
-"""
-          }
-        ]
-      },
-      "contents": List<Map<String, dynamic>>.from(
-        _conversation,
-      ),
-      "generationConfig": {
-        "thinkingConfig": {
-          "thinkingLevel": "low",
-        },
-        "maxOutputTokens": _maxOutputTokens,
-      },
-    };
+        return await _getModel()
+            .generateContent(messages)
+            .timeout(_requestTimeout);
+      } catch (error) {
+        final details = error.toString().toLowerCase();
+
+        final bool retryable =
+            details.contains('overloaded') ||
+            details.contains('503') ||
+            details.contains('502') ||
+            details.contains('unavailable');
+
+        if (!retryable || attempt == maxAttempts) {
+          rethrow;
+        }
+
+        final delay = Duration(seconds: attempt * 3);
+
+        if (kDebugMode) {
+          debugPrint('SparkAI server busy. Retrying in ${delay.inSeconds}s.');
+        }
+
+        await Future<void>.delayed(delay);
+      }
+    }
+
+    throw const SparkAIException(
+      'SparkAI is temporarily unavailable. Please try again later.',
+    );
+  }
+  // ============================================================
+  // ASK SPARKAI
+  // ============================================================
+
+  static Future<String> askAI({
+    required String prompt,
+    bool useConversation = true,
+  }) async {
+    final String question = prompt.trim();
+
+    if (question.isEmpty) {
+      throw const SparkAIException('Please enter a question.');
+    }
+
+    if (!isConfigured) {
+      throw const SparkAIException(
+        'SparkAI is not ready. Please restart SparkEdu.',
+      );
+    }
+
+    final int requestVersion = _conversationVersion;
+
+    if (useConversation && _activeConversationVersion == requestVersion) {
+      throw const SparkAIException(
+        'Please wait for SparkAI to finish its current response.',
+      );
+    }
+
+    if (useConversation) {
+      _activeConversationVersion = requestVersion;
+    }
+
+    final Content userMessage = Content.text(question);
 
     try {
-      print("======================================");
-      print("SparkAI REQUEST");
-      print("Model: $model");
-      print("Question length: ${question.length}");
-      print("Conversation messages: ${_conversation.length}");
-      print("Max output tokens: $_maxOutputTokens");
-      print("Timeout: ${_requestTimeout.inSeconds}s");
-      print("======================================");
+      final List<Content> messages = useConversation
+          ? List<Content>.from(_conversation)
+          : <Content>[];
 
-      final http.Response response = await http
-          .post(
-            Uri.parse(endpoint),
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": _apiKey,
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(
-            _requestTimeout,
-          );
-
-      print("======================================");
-      print("SparkAI RESPONSE");
-      print("HTTP STATUS: ${response.statusCode}");
-      print("Response length: ${response.body.length}");
-      print("======================================");
-
-      if (response.statusCode != 200) {
-        _removeLastUserMessage();
-
-        throw SparkAIException(
-          _friendlyHttpError(
-            response.statusCode,
-            response.body,
-          ),
-        );
+      // Leave room for the new question and its answer.
+      while (messages.length > _maxConversationMessages - 2) {
+        messages.removeAt(0);
       }
 
-      String answer = _extractAnswer(
-        response.body,
+      while (messages.isNotEmpty && messages.first.role != 'user') {
+        messages.removeAt(0);
+      }
+
+      messages.add(userMessage);
+
+      if (kDebugMode) {
+        debugPrint('SparkAI request started.');
+        debugPrint('SparkAI model: $model');
+        debugPrint('Conversation enabled: $useConversation');
+        debugPrint('Context messages: ${messages.length}');
+      }
+
+      final GenerateContentResponse response = await _generateWithRetry(
+        messages,
       );
 
+      final String? responseText = response.text;
+
+      if (responseText == null || responseText.trim().isEmpty) {
+        throw const SparkAIException(
+          'SparkAI could not generate a response. '
+          'Please try rephrasing your request.',
+        );
+      }
+
+      final String answer = _cleanResponse(responseText);
+
       if (answer.isEmpty) {
-        _removeLastUserMessage();
-
         throw const SparkAIException(
-          "SparkAI received an empty response. Please try again.",
+          'SparkAI received an empty response. Please try again.',
         );
       }
 
-      // Clean unwanted Markdown formatting.
-      answer = _cleanResponse(answer);
+      // Avoid silently saving an output-limit-truncated response.
+      if (response.candidates.isNotEmpty) {
+        final finishReason = response.candidates.first.finishReason;
 
-      if (answer.trim().isEmpty) {
-        _removeLastUserMessage();
+        if (kDebugMode) {
+          debugPrint('SparkAI finish reason: $finishReason');
+        }
 
+        if (finishReason == FinishReason.maxTokens) {
+          throw const SparkAIException(
+            'SparkAI reached its response length limit. '
+            'Please divide your request into smaller sections.',
+          );
+        }
+      }
+
+      // Do not mix a previous request into a newly opened chat.
+      if (useConversation && requestVersion != _conversationVersion) {
         throw const SparkAIException(
-          "SparkAI received an empty response. Please try again.",
+          'The conversation changed while SparkAI was responding.',
         );
       }
 
-      // Only add the AI response after Gemini successfully
-      // returned a valid answer.
-      _conversation.add({
-        "role": "model",
-        "parts": [
-          {
-            "text": answer,
-          }
-        ],
-      });
+      // Store context only after a successful response.
+      if (useConversation) {
+        _conversation
+          ..add(userMessage)
+          ..add(Content.model([TextPart(answer)]));
 
-      _trimConversation();
+        _trimConversation();
+      }
+
+      if (kDebugMode) {
+        debugPrint('SparkAI response received successfully.');
+      }
 
       return answer;
     } on SparkAIException {
       rethrow;
     } on TimeoutException {
-      _removeLastUserMessage();
-
       throw const SparkAIException(
-        "SparkAI took too long to respond. Please check your internet connection and try again.",
+        'SparkAI took too long to respond. '
+        'Please check your internet connection and try again.',
       );
-    } on SocketException {
-      _removeLastUserMessage();
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint('SparkAI error type: ${error.runtimeType}');
+        debugPrint('SparkAI error details: $error');
+      }
 
-      throw const SparkAIException(
-        "SparkAI could not connect to the internet. Please check your connection and try again.",
-      );
-    } on FormatException {
-      _removeLastUserMessage();
-
-      throw const SparkAIException(
-        "SparkAI received an invalid response. Please try again.",
-      );
-    } catch (e) {
-      _removeLastUserMessage();
-
-      print("======================================");
-      print("SparkAI UNEXPECTED ERROR");
-      print(e);
-      print("======================================");
-
-      throw const SparkAIException(
-        "SparkAI could not respond right now. Please try again in a few seconds.",
-      );
+      throw SparkAIException(_friendlyError(error));
+    } finally {
+      if (useConversation && _activeConversationVersion == requestVersion) {
+        _activeConversationVersion = null;
+      }
     }
   }
 
   // ============================================================
-  // CLEAN AI RESPONSE
+  // INDEPENDENT ACADEMIC GENERATION
   // ============================================================
 
-  /// Removes common Markdown formatting from Gemini responses.
-  ///
-  /// This gives SparkAI a clean ChatGPT-style reading experience
-  /// inside SparkEdu.
-  static String _cleanResponse(
-    String text,
-  ) {
-    String result = text;
+  /// Teacher tools can use this method to generate educational
+  /// content without reading or changing SparkAI chat history.
+  static Future<String> generateAcademicContent({required String prompt}) {
+    return askAI(prompt: prompt, useConversation: false);
+  }
 
-    // ----------------------------------------------------------
-    // Remove Markdown headings
-    // ----------------------------------------------------------
+  // ============================================================
+  // RESPONSE FORMATTING
+  // ============================================================
 
-    result = result.replaceAll(
-      RegExp(
-        r'^\s*#{1,6}\s*',
-        multiLine: true,
-      ),
-      '',
-    );
-
-    // ----------------------------------------------------------
-    // Remove bold / italic Markdown
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'\*\*\*(.*?)\*\*\*',
-        dotAll: true,
-      ),
-      r'$1',
-    );
-
-    result = result.replaceAll(
-      RegExp(
-        r'\*\*(.*?)\*\*',
-        dotAll: true,
-      ),
-      r'$1',
-    );
-
-    result = result.replaceAll(
-      RegExp(
-        r'(?<!\*)\*(?!\*)(.*?)\*(?!\*)',
-        dotAll: true,
-      ),
-      r'$1',
-    );
-
-    // ----------------------------------------------------------
-    // Remove underscore emphasis
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'___(.*?)___',
-        dotAll: true,
-      ),
-      r'$1',
-    );
-
-    result = result.replaceAll(
-      RegExp(
-        r'__(.*?)__',
-        dotAll: true,
-      ),
-      r'$1',
-    );
-
-    // ----------------------------------------------------------
-    // Convert Markdown bullet points to clean bullets
-    // ----------------------------------------------------------
-
-    result = result.replaceAllMapped(
-      RegExp(
-        r'^\s*[-*+]\s+',
-        multiLine: true,
-      ),
-      (match) => '• ',
-    );
-
-    // ----------------------------------------------------------
-    // Remove Markdown blockquote symbol
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'^\s*>\s?',
-        multiLine: true,
-      ),
-      '',
-    );
-
-    // ----------------------------------------------------------
-    // Remove inline code backticks
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'`([^`]*)`',
-      ),
-      r'$1',
-    );
-
-    // ----------------------------------------------------------
-    // Remove Markdown horizontal lines
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'^\s*([-*_]){3,}\s*$',
-        multiLine: true,
-      ),
-      '',
-    );
-
-    // ----------------------------------------------------------
-    // Clean excessive blank lines
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'\n{3,}',
-      ),
-      '\n\n',
-    );
-
-    // ----------------------------------------------------------
-    // Remove spaces before punctuation
-    // ----------------------------------------------------------
-
-    result = result.replaceAll(
-      RegExp(
-        r'[ \t]+([,.!?;:])',
-      ),
-      r'$1',
-    );
-
-    return result.trim();
+  static String _cleanResponse(String text) {
+    // Preserve code, mathematical operators and indentation.
+    // The system instruction handles plain-text formatting.
+    return text
+        .replaceAll('\r\n', '\n')
+        .replaceAll('â€¢', '•')
+        .replaceAll('â€“', '–')
+        .trim();
   }
 
   // ============================================================
   // RESTORE SAVED CONVERSATION
   // ============================================================
 
-  /// Restores an existing conversation into SparkAI's local context.
-  ///
-  /// IMPORTANT:
-  /// This method does NOT call Gemini.
-  ///
-  /// It is intended for opening an old Firestore chat.
-  static void restoreConversation(
-    List<Map<String, dynamic>> conversation,
-  ) {
-    _conversation.clear();
+  static void restoreConversation(List<Map<String, dynamic>> conversation) {
+    clearChat();
 
-    for (final Map<String, dynamic> message in conversation) {
-      final dynamic role = message["role"];
-      final dynamic text = message["text"];
-
-      if (role != "user" && role != "model") {
-        continue;
-      }
+    for (final message in conversation) {
+      final role = message['role'];
+      final text = message['text'];
 
       if (text is! String || text.trim().isEmpty) {
         continue;
       }
 
-      _conversation.add({
-        "role": role,
-        "parts": [
-          {
-            "text": text.trim(),
-          }
-        ],
-      });
+      if (role == 'user') {
+        _conversation.add(Content.text(text.trim()));
+      } else if (role == 'model') {
+        _conversation.add(Content.model([TextPart(text.trim())]));
+      }
     }
 
     _trimConversation();
 
-    print("======================================");
-    print("SparkAI CONVERSATION RESTORED");
-    print("Messages restored: ${_conversation.length}");
-    print("======================================");
+    // Discard unanswered historical questions from live context.
+    while (_conversation.isNotEmpty && _conversation.last.role == 'user') {
+      _conversation.removeLast();
+    }
+
+    if (kDebugMode) {
+      debugPrint('SparkAI restored ${_conversation.length} messages.');
+    }
   }
 
   // ============================================================
-  // CLEAR CURRENT AI CONTEXT
+  // CLEAR CURRENT CONVERSATION
   // ============================================================
 
   static void clearChat() {
+    _conversationVersion++;
+    _activeConversationVersion = null;
     _conversation.clear();
 
-    print("SparkAI chat context cleared.");
+    if (kDebugMode) {
+      debugPrint('SparkAI conversation cleared.');
+    }
   }
 
-  // ============================================================
-  // GET CURRENT CONTEXT SIZE
-  // ============================================================
-
-  static int get conversationLength {
-    return _conversation.length;
-  }
+  static int get conversationLength => _conversation.length;
 
   // ============================================================
   // TRIM CONVERSATION
   // ============================================================
 
   static void _trimConversation() {
-    if (_conversation.length <= _maxConversationMessages) {
-      return;
+    while (_conversation.length > _maxConversationMessages) {
+      _conversation.removeAt(0);
     }
 
-    final int removeCount =
-        _conversation.length - _maxConversationMessages;
-
-    _conversation.removeRange(
-      0,
-      removeCount,
-    );
-
-    // Avoid starting the conversation with an AI message.
-    //
-    // This can happen if the trimming point falls between
-    // a user message and its response.
-    if (_conversation.isNotEmpty &&
-        _conversation.first["role"] == "model") {
+    while (_conversation.isNotEmpty && _conversation.first.role != 'user') {
       _conversation.removeAt(0);
     }
   }
 
   // ============================================================
-  // REMOVE LAST USER MESSAGE AFTER FAILURE
+  // FRIENDLY ERROR HANDLING
   // ============================================================
 
-  static void _removeLastUserMessage() {
-    if (_conversation.isNotEmpty &&
-        _conversation.last["role"] == "user") {
-      _conversation.removeLast();
+  static String _friendlyError(Object error) {
+    final String details = error.toString().toLowerCase();
+
+    if (details.contains('429') ||
+        details.contains('resource_exhausted') ||
+        details.contains('quota') ||
+        details.contains('rate limit')) {
+      return 'SparkAI has reached a temporary usage limit. '
+          'Please try again later.';
     }
-  }
 
-  // ============================================================
-  // EXTRACT AI ANSWER
-  // ============================================================
-
-  static String _extractAnswer(
-    String responseBody,
-  ) {
-    try {
-      final dynamic decoded =
-          jsonDecode(responseBody);
-
-      if (decoded is! Map<String, dynamic>) {
-        return "";
-      }
-
-      // --------------------------------------------------------
-      // Log finish reason for debugging.
-      // --------------------------------------------------------
-
-      final dynamic candidates =
-          decoded["candidates"];
-
-      if (candidates is List &&
-          candidates.isNotEmpty) {
-        final dynamic candidate =
-            candidates.first;
-
-        if (candidate is Map<String, dynamic>) {
-          final dynamic finishReason =
-              candidate["finishReason"];
-
-          if (finishReason != null) {
-            print(
-              "SparkAI finish reason: $finishReason",
-            );
-          }
-        }
-      }
-
-      if (candidates is! List ||
-          candidates.isEmpty) {
-        return "";
-      }
-
-      final dynamic candidate =
-          candidates.first;
-
-      if (candidate is! Map<String, dynamic>) {
-        return "";
-      }
-
-      final dynamic content =
-          candidate["content"];
-
-      if (content is! Map<String, dynamic>) {
-        return "";
-      }
-
-      final dynamic parts =
-          content["parts"];
-
-      if (parts is! List ||
-          parts.isEmpty) {
-        return "";
-      }
-
-      final StringBuffer result =
-          StringBuffer();
-
-      for (final dynamic part in parts) {
-        if (part is! Map<String, dynamic>) {
-          continue;
-        }
-
-        final dynamic text =
-            part["text"];
-
-        if (text is String &&
-            text.trim().isNotEmpty) {
-          if (result.isNotEmpty) {
-            result.writeln();
-          }
-
-          result.write(text.trim());
-        }
-      }
-
-      return result.toString().trim();
-    } catch (e) {
-      print(
-        "SparkAI response parsing error: $e",
-      );
-
-      return "";
+    if (details.contains('403') ||
+        details.contains('permission_denied') ||
+        details.contains('app check') ||
+        details.contains('appcheck')) {
+      return 'SparkAI access could not be verified. '
+          'Please restart SparkEdu or contact your administrator.';
     }
-  }
 
-  // ============================================================
-  // FRIENDLY HTTP ERRORS
-  // ============================================================
-
-  static String _friendlyHttpError(
-    int statusCode,
-    String responseBody,
-  ) {
-    print("======================================");
-    print("SparkAI API ERROR");
-    print("HTTP STATUS: $statusCode");
-    print("Response:");
-    print(responseBody);
-    print("======================================");
-
-    switch (statusCode) {
-      case 400:
-        return "SparkAI received an invalid request. Please try asking the question again.";
-
-      case 401:
-        return "SparkAI authentication failed. Please check the Gemini API key.";
-
-      case 403:
-        return "SparkAI access was denied. Please check the Gemini API key and API settings.";
-
-      case 404:
-        return "SparkAI could not find the requested Gemini model or API endpoint.";
-
-      case 408:
-        return "SparkAI request timed out. Please try again.";
-
-      case 429:
-        return "SparkAI is temporarily rate-limited. Please wait a few seconds and try again.";
-
-      case 500:
-        return "The Gemini server encountered an error. Please try again later.";
-
-      case 502:
-      case 503:
-      case 504:
-        return "The Gemini service is temporarily unavailable. Please try again in a few seconds.";
-
-      default:
-        return "SparkAI encountered a server error. Please try again.";
+    if (details.contains('401') || details.contains('unauthenticated')) {
+      return 'SparkAI authentication could not be verified. '
+          'Please restart SparkEdu.';
     }
+
+    if (details.contains('404') || details.contains('not_found')) {
+      return 'The SparkAI model is currently unavailable. '
+          'Please contact your administrator.';
+    }
+
+    if (details.contains('400') || details.contains('invalid_argument')) {
+      return 'SparkAI could not process this request. '
+          'Please try rephrasing it.';
+    }
+
+    if (details.contains('socket') ||
+        details.contains('connection') ||
+        details.contains('network') ||
+        details.contains('clientexception') ||
+        details.contains('handshake') ||
+        details.contains('failed host lookup')) {
+      return 'SparkAI could not connect to the server. '
+          'Please check your internet connection and try again.';
+    }
+
+    if (details.contains('timeout') || details.contains('deadline_exceeded')) {
+      return 'SparkAI took too long to respond. Please try again.';
+    }
+
+    if (details.contains('safety') || details.contains('blocked')) {
+      return 'SparkAI could not answer this request. '
+          'Please try rephrasing it.';
+    }
+
+    if (details.contains('500') ||
+        details.contains('502') ||
+        details.contains('503') ||
+        details.contains('504') ||
+        details.contains('unavailable')) {
+      return 'SparkAI is temporarily unavailable. '
+          'Please try again later.';
+    }
+    if (details.contains('overloaded')) {
+      return 'SparkAI servers are currently busy. '
+          'Please try again in a moment.';
+    }
+
+    return 'SparkAI could not respond right now. '
+        'Please try again in a few seconds.';
   }
 }

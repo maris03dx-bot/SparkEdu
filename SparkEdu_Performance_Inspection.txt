@@ -1,0 +1,3958 @@
+﻿===== RELEVANT FILES =====
+C:\Projects\SparkEdu\lib\ai\academic_dashboard_screen.dart
+C:\Projects\SparkEdu\lib\ai\coding\widgets\coding_result_panel.dart
+C:\Projects\SparkEdu\lib\models\attendance_model.dart
+C:\Projects\SparkEdu\lib\screens\communication\anonymous_subject_screen.dart
+C:\Projects\SparkEdu\lib\screens\communication\subject_screen.dart
+C:\Projects\SparkEdu\lib\screens\mentor\mentor_assignment_screen.dart
+C:\Projects\SparkEdu\lib\screens\mentor\mentor_attendance_screen.dart
+C:\Projects\SparkEdu\lib\screens\mentor\mentor_subjects_screen.dart
+C:\Projects\SparkEdu\lib\screens\mentor\student_performance_screen.dart
+C:\Projects\SparkEdu\lib\screens\student\assignment_screen.dart
+C:\Projects\SparkEdu\lib\screens\student\attendance_dashboard_screen.dart
+C:\Projects\SparkEdu\lib\screens\student\attendance_screen.dart
+C:\Projects\SparkEdu\lib\screens\student\subjects_screen.dart
+C:\Projects\SparkEdu\lib\screens\student\submit_assignment_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\assignment_list_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\assignment_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\attendance_analytics_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\attendance_report_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\attendance_students_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\qr_attendance_screen.dart
+C:\Projects\SparkEdu\lib\screens\subject_teacher\subject_teacher_dashboard.dart
+C:\Projects\SparkEdu\lib\services\attendance_model.dart
+C:\Projects\SparkEdu\lib\services\spark_ai_doubt_tracker.dart
+
+===== FIRESTORE REFERENCES =====
+
+> lib\ai\academic_dashboard_screen.dart:22:        .collection('users')
+> lib\ai\academic_dashboard_screen.dart:23:        .where('uid', isEqualTo: user.uid)
+  lib\ai\academic_dashboard_screen.dart:24:        .limit(1)
+  lib\ai\academic_dashboard_screen.dart:25:        .get();
+> lib\ai\academic_dashboard_screen.dart:478:                .collection('attendance')
+> lib\ai\academic_dashboard_screen.dart:479:                .where('studentId', isEqualTo: studentId)
+  lib\ai\academic_dashboard_screen.dart:480:                .snapshots(),
+  lib\ai\academic_dashboard_screen.dart:481:            builder: (context, attendanceSnapshot) {
+> lib\ai\academic_dashboard_screen.dart:506:                    .collection('assignments')
+  lib\ai\academic_dashboard_screen.dart:507:                    .orderBy('createdAt', descending: true)
+  lib\ai\academic_dashboard_screen.dart:508:                    .snapshots(),
+> lib\ai\academic_dashboard_screen.dart:519:                      .where(_isCompletedAssignment)
+  lib\ai\academic_dashboard_screen.dart:520:                      .length;
+  lib\ai\academic_dashboard_screen.dart:521:
+> lib\ai\academic_dashboard_screen.dart:523:                      assignments.where(_isUpcomingAssignment).length;
+  lib\ai\academic_dashboard_screen.dart:524:
+  lib\ai\academic_dashboard_screen.dart:525:                  final overdueAssignments =
+> lib\ai\academic_dashboard_screen.dart:526:                      assignments.where(_isExpiredAssignment).length;
+  lib\ai\academic_dashboard_screen.dart:527:
+  lib\ai\academic_dashboard_screen.dart:528:                  final upcomingAssignmentList = assignments
+> lib\ai\academic_dashboard_screen.dart:529:                      .where(_isUpcomingAssignment)
+  lib\ai\academic_dashboard_screen.dart:530:                      .toList();
+  lib\ai\academic_dashboard_screen.dart:531:
+> lib\ai\academic_dashboard_screen.dart:558:                        .collection('events')
+  lib\ai\academic_dashboard_screen.dart:559:                        .orderBy('createdAt', descending: true)
+  lib\ai\academic_dashboard_screen.dart:560:                        .snapshots(),
+> lib\ai\academic_dashboard_screen.dart:568:                          .where(_isUpcomingEvent)
+  lib\ai\academic_dashboard_screen.dart:569:                          .toList();
+  lib\ai\academic_dashboard_screen.dart:570:
+> lib\ai\academic_dashboard_screen.dart:605:                            .collection('leave_requests')
+> lib\ai\academic_dashboard_screen.dart:606:                            .where(
+  lib\ai\academic_dashboard_screen.dart:607:                              'studentUid',
+  lib\ai\academic_dashboard_screen.dart:608:                              isEqualTo:
+> lib\ai\academic_dashboard_screen.dart:617:                          final pendingLeaves = leaveDocs.where((doc) {
+  lib\ai\academic_dashboard_screen.dart:618:                            final status = doc
+  lib\ai\academic_dashboard_screen.dart:619:                                .data()['status']
+> lib\ai\academic_dashboard_screen.dart:627:                          final approvedLeaves = leaveDocs.where((doc) {
+  lib\ai\academic_dashboard_screen.dart:628:                            final status = doc
+  lib\ai\academic_dashboard_screen.dart:629:                                .data()['status']
+> lib\ai\academic_dashboard_screen.dart:637:                          final rejectedLeaves = leaveDocs.where((doc) {
+  lib\ai\academic_dashboard_screen.dart:638:                            final status = doc
+  lib\ai\academic_dashboard_screen.dart:639:                                .data()['status']
+> lib\screens\communication\anonymous_subject_screen.dart:25:        .collection("users")
+> lib\screens\communication\anonymous_subject_screen.dart:26:        .where(
+  lib\screens\communication\anonymous_subject_screen.dart:27:          "uid",
+  lib\screens\communication\anonymous_subject_screen.dart:28:          isEqualTo: user.uid,
+> lib\screens\communication\anonymous_subject_screen.dart:120:                .collection("subjects")
+> lib\screens\communication\anonymous_subject_screen.dart:121:                .where(
+  lib\screens\communication\anonymous_subject_screen.dart:122:                  "department",
+  lib\screens\communication\anonymous_subject_screen.dart:123:                  isEqualTo: department,
+> lib\screens\communication\anonymous_subject_screen.dart:125:                .where(
+  lib\screens\communication\anonymous_subject_screen.dart:126:                  "year",
+  lib\screens\communication\anonymous_subject_screen.dart:127:                  isEqualTo: year,
+> lib\screens\communication\anonymous_subject_screen.dart:129:                .where(
+  lib\screens\communication\anonymous_subject_screen.dart:130:                  "section",
+  lib\screens\communication\anonymous_subject_screen.dart:131:                  isEqualTo: section,
+> lib\screens\communication\subject_screen.dart:28:            .collection("subjects")
+  lib\screens\communication\subject_screen.dart:29:            .orderBy("name")
+  lib\screens\communication\subject_screen.dart:30:            .snapshots(),
+> lib\screens\mentor\mentor_assignment_screen.dart:24:            .collection("assignment_submissions")
+> lib\screens\mentor\mentor_assignment_screen.dart:25:            .where("studentId", isEqualTo: studentId)
+  lib\screens\mentor\mentor_assignment_screen.dart:26:            .orderBy("submittedAt", descending: true)
+  lib\screens\mentor\mentor_assignment_screen.dart:27:            .snapshots(),
+> lib\screens\mentor\mentor_attendance_screen.dart:23:            .collection("attendance")
+> lib\screens\mentor\mentor_attendance_screen.dart:24:            .where("studentId", isEqualTo: studentId)
+  lib\screens\mentor\mentor_attendance_screen.dart:25:            .snapshots(),
+  lib\screens\mentor\mentor_attendance_screen.dart:26:        builder: (context, snapshot) {
+> lib\screens\mentor\mentor_subjects_screen.dart:33:              .collection("users")
+> lib\screens\mentor\mentor_subjects_screen.dart:34:              .where(
+  lib\screens\mentor\mentor_subjects_screen.dart:35:                "role",
+  lib\screens\mentor\mentor_subjects_screen.dart:36:                isEqualTo: "Subject Teacher",
+> lib\screens\mentor\mentor_subjects_screen.dart:151:          .collection("subjects")
+> lib\screens\mentor\mentor_subjects_screen.dart:152:          .doc(document.id)
+  lib\screens\mentor\mentor_subjects_screen.dart:153:          .delete();
+  lib\screens\mentor\mentor_subjects_screen.dart:154:
+> lib\screens\mentor\mentor_subjects_screen.dart:447:                  .collection("subjects")
+  lib\screens\mentor\mentor_subjects_screen.dart:448:                  .orderBy(
+  lib\screens\mentor\mentor_subjects_screen.dart:449:                    "createdAt",
+> lib\screens\mentor\mentor_subjects_screen.dart:781:            .collection("subjects")
+  lib\screens\mentor\mentor_subjects_screen.dart:782:            .add(subjectData);
+  lib\screens\mentor\mentor_subjects_screen.dart:783:      } else {
+> lib\screens\mentor\mentor_subjects_screen.dart:785:            .collection("subjects")
+> lib\screens\mentor\mentor_subjects_screen.dart:786:            .doc(widget.existingSubject!.id)
+  lib\screens\mentor\mentor_subjects_screen.dart:787:            .update(subjectData);
+  lib\screens\mentor\mentor_subjects_screen.dart:788:      }
+> lib\screens\mentor\student_performance_screen.dart:69:                  .collection('attendance')
+> lib\screens\mentor\student_performance_screen.dart:70:                  .where(
+  lib\screens\mentor\student_performance_screen.dart:71:                    'studentId',
+  lib\screens\mentor\student_performance_screen.dart:72:                    isEqualTo: studentId,
+> lib\screens\mentor\student_performance_screen.dart:78:                      .collection('leave_requests')
+> lib\screens\mentor\student_performance_screen.dart:79:                      .where(
+  lib\screens\mentor\student_performance_screen.dart:80:                        'studentId',
+  lib\screens\mentor\student_performance_screen.dart:81:                        isEqualTo: studentId,
+> lib\screens\mentor\student_performance_screen.dart:87:                          .collection('assignments')
+  lib\screens\mentor\student_performance_screen.dart:88:                          .snapshots(),
+  lib\screens\mentor\student_performance_screen.dart:89:                      builder: (context, assignmentSnapshot) {
+> lib\screens\mentor\student_performance_screen.dart:93:                              .collection('subjects')
+  lib\screens\mentor\student_performance_screen.dart:94:                              .snapshots(),
+  lib\screens\mentor\student_performance_screen.dart:95:                          builder: (context, subjectSnapshot) {
+> lib\screens\mentor\student_performance_screen.dart:417:    return docs.where((doc) {
+  lib\screens\mentor\student_performance_screen.dart:418:      final data = doc.data();
+  lib\screens\mentor\student_performance_screen.dart:419:
+> lib\screens\mentor\student_performance_screen.dart:460:    return docs.where((doc) {
+  lib\screens\mentor\student_performance_screen.dart:461:      final data = doc.data();
+  lib\screens\mentor\student_performance_screen.dart:462:
+> lib\screens\student\assignment_screen.dart:24:          .collection("users")
+> lib\screens\student\assignment_screen.dart:25:          .where(
+  lib\screens\student\assignment_screen.dart:26:            "uid",
+  lib\screens\student\assignment_screen.dart:27:            isEqualTo: user.uid,
+> lib\screens\student\assignment_screen.dart:221:                .collection("assignments")
+  lib\screens\student\assignment_screen.dart:222:                .orderBy("dueDate")
+  lib\screens\student\assignment_screen.dart:223:                .snapshots(),
+> lib\screens\student\assignment_screen.dart:264:                  allAssignments.where((document) {
+  lib\screens\student\assignment_screen.dart:265:                final data = document.data();
+  lib\screens\student\assignment_screen.dart:266:
+> lib\screens\student\attendance_dashboard_screen.dart:20:        .collection("users")
+> lib\screens\student\attendance_dashboard_screen.dart:21:        .where(
+  lib\screens\student\attendance_dashboard_screen.dart:22:          "uid",
+  lib\screens\student\attendance_dashboard_screen.dart:23:          isEqualTo: user.uid,
+> lib\screens\student\attendance_dashboard_screen.dart:102:                .collection("attendance")
+> lib\screens\student\attendance_dashboard_screen.dart:103:                .where(
+  lib\screens\student\attendance_dashboard_screen.dart:104:                  "studentId",
+  lib\screens\student\attendance_dashboard_screen.dart:105:                  isEqualTo: studentId,
+> lib\screens\student\attendance_screen.dart:25:          .collection("users")
+> lib\screens\student\attendance_screen.dart:26:          .where(
+  lib\screens\student\attendance_screen.dart:27:            "uid",
+  lib\screens\student\attendance_screen.dart:28:            isEqualTo: user.uid,
+> lib\screens\student\attendance_screen.dart:136:                .collection("attendance")
+> lib\screens\student\attendance_screen.dart:137:                .where(
+  lib\screens\student\attendance_screen.dart:138:                  "studentId",
+  lib\screens\student\attendance_screen.dart:139:                  isEqualTo: studentId,
+> lib\screens\student\subjects_screen.dart:20:        .collection("users")
+> lib\screens\student\subjects_screen.dart:21:        .where(
+  lib\screens\student\subjects_screen.dart:22:          "uid",
+  lib\screens\student\subjects_screen.dart:23:          isEqualTo: user.uid,
+> lib\screens\student\subjects_screen.dart:127:                .collection("subjects")
+> lib\screens\student\subjects_screen.dart:128:                .where(
+  lib\screens\student\subjects_screen.dart:129:                  "className",
+  lib\screens\student\subjects_screen.dart:130:                  isEqualTo: className,
+> lib\screens\student\subjects_screen.dart:135:                .collection("subjects")
+> lib\screens\student\subjects_screen.dart:136:                .where(
+  lib\screens\student\subjects_screen.dart:137:                  "department",
+  lib\screens\student\subjects_screen.dart:138:                  isEqualTo: department,
+> lib\screens\student\subjects_screen.dart:140:                .where(
+  lib\screens\student\subjects_screen.dart:141:                  "year",
+  lib\screens\student\subjects_screen.dart:142:                  isEqualTo: year,
+> lib\screens\student\subjects_screen.dart:144:                .where(
+  lib\screens\student\subjects_screen.dart:145:                  "section",
+  lib\screens\student\subjects_screen.dart:146:                  isEqualTo: section,
+> lib\screens\student\submit_assignment_screen.dart:44:        .collection("users")
+> lib\screens\student\submit_assignment_screen.dart:45:        .where(
+  lib\screens\student\submit_assignment_screen.dart:46:          "uid",
+  lib\screens\student\submit_assignment_screen.dart:47:          isEqualTo: user.uid,
+> lib\screens\student\submit_assignment_screen.dart:236:              .collection(
+  lib\screens\student\submit_assignment_screen.dart:237:                "assignment_submissions",
+  lib\screens\student\submit_assignment_screen.dart:238:              )
+> lib\screens\student\submit_assignment_screen.dart:239:              .where(
+  lib\screens\student\submit_assignment_screen.dart:240:                "assignmentId",
+  lib\screens\student\submit_assignment_screen.dart:241:                isEqualTo: widget.assignmentId,
+> lib\screens\student\submit_assignment_screen.dart:243:              .where(
+  lib\screens\student\submit_assignment_screen.dart:244:                "studentId",
+  lib\screens\student\submit_assignment_screen.dart:245:                isEqualTo: registerNo,
+> lib\screens\student\submit_assignment_screen.dart:267:          .collection(
+  lib\screens\student\submit_assignment_screen.dart:268:            "assignment_submissions",
+  lib\screens\student\submit_assignment_screen.dart:269:          )
+> lib\screens\subject_teacher\assignment_list_screen.dart:141:        .collection('assignments')
+> lib\screens\subject_teacher\assignment_list_screen.dart:142:        .where(
+  lib\screens\subject_teacher\assignment_list_screen.dart:143:          'teacherUid',
+  lib\screens\subject_teacher\assignment_list_screen.dart:144:          isEqualTo: teacherUid,
+> lib\screens\subject_teacher\assignment_list_screen.dart:305:                  .collection('assignments')
+> lib\screens\subject_teacher\assignment_list_screen.dart:306:                  .where(
+  lib\screens\subject_teacher\assignment_list_screen.dart:307:                    'teacherUid',
+  lib\screens\subject_teacher\assignment_list_screen.dart:308:                    isEqualTo: teacherUid,
+> lib\screens\subject_teacher\assignment_screen.dart:96:        .collection('users')
+> lib\screens\subject_teacher\assignment_screen.dart:97:        .where(
+  lib\screens\subject_teacher\assignment_screen.dart:98:          'uid',
+  lib\screens\subject_teacher\assignment_screen.dart:99:          isEqualTo: user.uid,
+> lib\screens\subject_teacher\assignment_screen.dart:417:          .collection('assignments')
+  lib\screens\subject_teacher\assignment_screen.dart:418:          .add({
+  lib\screens\subject_teacher\assignment_screen.dart:419:        // ====================================================
+> lib\screens\subject_teacher\attendance_analytics_screen.dart:17:            .collection("attendance_sessions")
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:18:            .orderBy("createdAt", descending: true)
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:19:            .snapshots(),
+> lib\screens\subject_teacher\attendance_analytics_screen.dart:47:                .collection("attendance")
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:48:                .snapshots(),
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:49:            builder: (context, attendanceSnapshot) {
+> lib\screens\subject_teacher\attendance_analytics_screen.dart:472:                              sessions.where(
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:473:                            (doc) {
+  lib\screens\subject_teacher\attendance_analytics_screen.dart:474:                              final data =
+> lib\screens\subject_teacher\attendance_report_screen.dart:20:            .collection("attendance_sessions")
+  lib\screens\subject_teacher\attendance_report_screen.dart:21:            .orderBy("createdAt", descending: true)
+  lib\screens\subject_teacher\attendance_report_screen.dart:22:            .snapshots(),
+> lib\screens\subject_teacher\attendance_students_screen.dart:54:          .collection("attendance_sessions")
+> lib\screens\subject_teacher\attendance_students_screen.dart:55:          .doc(widget.sessionId)
+  lib\screens\subject_teacher\attendance_students_screen.dart:56:          .get();
+  lib\screens\subject_teacher\attendance_students_screen.dart:57:
+> lib\screens\subject_teacher\attendance_students_screen.dart:155:          .collection("users")
+> lib\screens\subject_teacher\attendance_students_screen.dart:156:          .where(
+  lib\screens\subject_teacher\attendance_students_screen.dart:157:            "role",
+  lib\screens\subject_teacher\attendance_students_screen.dart:158:            isEqualTo: "Student",
+> lib\screens\subject_teacher\attendance_students_screen.dart:160:          .where(
+  lib\screens\subject_teacher\attendance_students_screen.dart:161:            "className",
+  lib\screens\subject_teacher\attendance_students_screen.dart:162:            isEqualTo: className,
+> lib\screens\subject_teacher\attendance_students_screen.dart:240:          .collection("attendance")
+> lib\screens\subject_teacher\attendance_students_screen.dart:241:          .where(
+  lib\screens\subject_teacher\attendance_students_screen.dart:242:            "sessionId",
+  lib\screens\subject_teacher\attendance_students_screen.dart:243:            isEqualTo: widget.sessionId,
+> lib\screens\subject_teacher\attendance_students_screen.dart:361:          .collection("attendance")
+> lib\screens\subject_teacher\attendance_students_screen.dart:362:          .doc(attendanceId)
+  lib\screens\subject_teacher\attendance_students_screen.dart:363:          .set({
+  lib\screens\subject_teacher\attendance_students_screen.dart:364:        "attendanceId": attendanceId,
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:95:              .collection("users")
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:96:              .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:97:                "uid",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:98:                isEqualTo: user.uid,
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:100:              .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:101:                "role",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:102:                isEqualTo: "Subject Teacher",
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:513:        .collection("spark_ai_doubt_alerts")
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:514:        .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:515:          "teacherUid",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:516:          isEqualTo: "__NO_TEACHER__",
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:518:        .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:519:          "status",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:520:          isEqualTo: "unread",
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:526:      .collection("spark_ai_doubt_alerts")
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:527:      .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:528:        "teacherUid",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:529:        isEqualTo: teacherUid,
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:531:      .where(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:532:        "status",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:533:        isEqualTo: "unread",
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1335:                        .collection(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1336:                          "spark_ai_doubt_alerts",
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1337:                        )
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1338:                        .doc(
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1339:                          document.id,
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1340:                        )
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1403:              .collection("subjects")
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1404:              .get();
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1405:
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1679:          .collection('attendance_sessions')
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1680:          .where('teacherUid', isEqualTo: queryTeacherUid)
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1681:          .snapshots(),
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1682:      builder: (context, sessionSnapshot) {
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1734:              .collection('attendance')
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1735:              .where('sessionId', isEqualTo: sessionId)
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1736:              .snapshots(),
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1737:          builder: (context, attendanceSnapshot) {
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1919:                    stream: firestore.collection('assignments').snapshots(),
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1920:                  ),
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1921:                ),
+> lib\screens\subject_teacher\subject_teacher_dashboard.dart:1929:                        .collection('attendance_sessions')
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1930:                        .snapshots(),
+  lib\screens\subject_teacher\subject_teacher_dashboard.dart:1931:                  ),
+> lib\services\attendance_model.dart:16:    await _firestore.collection("attendance_records").add({
+  lib\services\attendance_model.dart:17:      "studentUid": studentUid,
+  lib\services\attendance_model.dart:18:      "studentName": studentName,
+> lib\services\attendance_model.dart:35:        .collection("attendance_records")
+> lib\services\attendance_model.dart:36:        .where("studentUid", isEqualTo: studentUid)
+> lib\services\attendance_model.dart:37:        .where("sessionId", isEqualTo: sessionId)
+  lib\services\attendance_model.dart:38:        .get();
+  lib\services\attendance_model.dart:39:
+> lib\services\attendance_model.dart:48:        .collection("attendance_records")
+> lib\services\attendance_model.dart:49:        .where("studentUid", isEqualTo: studentUid)
+  lib\services\attendance_model.dart:50:        .orderBy("markedAt", descending: true)
+  lib\services\attendance_model.dart:51:        .snapshots();
+> lib\services\attendance_model.dart:59:        .collection("attendance_records")
+> lib\services\attendance_model.dart:60:        .where("sessionId", isEqualTo: sessionId)
+  lib\services\attendance_model.dart:61:        .snapshots();
+  lib\services\attendance_model.dart:62:  }
+> lib\services\attendance_model.dart:69:        .collection("attendance_sessions")
+> lib\services\attendance_model.dart:70:        .where("active", isEqualTo: true)
+  lib\services\attendance_model.dart:71:        .snapshots();
+  lib\services\attendance_model.dart:72:  }
+> lib\services\attendance_model.dart:79:        .collection("attendance_sessions")
+> lib\services\attendance_model.dart:80:        .doc(sessionId)
+  lib\services\attendance_model.dart:81:        .update({
+  lib\services\attendance_model.dart:82:      "active": false,
+> lib\services\spark_ai_doubt_tracker.dart:52:              .collection("users")
+> lib\services\spark_ai_doubt_tracker.dart:53:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:54:                "uid",
+  lib\services\spark_ai_doubt_tracker.dart:55:                isEqualTo: user.uid,
+> lib\services\spark_ai_doubt_tracker.dart:132:              .collection("spark_ai_doubts")
+  lib\services\spark_ai_doubt_tracker.dart:133:              .add({
+  lib\services\spark_ai_doubt_tracker.dart:134:        "question": cleanQuestion,
+> lib\services\spark_ai_doubt_tracker.dart:213:              .collection("users")
+> lib\services\spark_ai_doubt_tracker.dart:214:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:215:                "role",
+  lib\services\spark_ai_doubt_tracker.dart:216:                isEqualTo: "Subject Teacher",
+> lib\services\spark_ai_doubt_tracker.dart:468:              .collection("spark_ai_doubts")
+> lib\services\spark_ai_doubt_tracker.dart:469:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:470:                "normalizedQuestion",
+  lib\services\spark_ai_doubt_tracker.dart:471:                isEqualTo: normalizedQuestion,
+> lib\services\spark_ai_doubt_tracker.dart:473:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:474:                "department",
+  lib\services\spark_ai_doubt_tracker.dart:475:                isEqualTo: department,
+> lib\services\spark_ai_doubt_tracker.dart:477:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:478:                "year",
+  lib\services\spark_ai_doubt_tracker.dart:479:                isEqualTo: year,
+> lib\services\spark_ai_doubt_tracker.dart:481:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:482:                "section",
+  lib\services\spark_ai_doubt_tracker.dart:483:                isEqualTo: section,
+> lib\services\spark_ai_doubt_tracker.dart:495:        doubtQuery = doubtQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:496:          "subjectId",
+  lib\services\spark_ai_doubt_tracker.dart:497:          isEqualTo: subjectId.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:500:        doubtQuery = doubtQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:501:          "subjectCode",
+  lib\services\spark_ai_doubt_tracker.dart:502:          isEqualTo: subjectCode.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:505:        doubtQuery = doubtQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:506:          "subjectName",
+  lib\services\spark_ai_doubt_tracker.dart:507:          isEqualTo: subjectName.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:631:              .collection(
+  lib\services\spark_ai_doubt_tracker.dart:632:                "spark_ai_doubt_alerts",
+  lib\services\spark_ai_doubt_tracker.dart:633:              )
+> lib\services\spark_ai_doubt_tracker.dart:634:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:635:                "normalizedQuestion",
+  lib\services\spark_ai_doubt_tracker.dart:636:                isEqualTo: normalizedQuestion,
+> lib\services\spark_ai_doubt_tracker.dart:638:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:639:                "department",
+  lib\services\spark_ai_doubt_tracker.dart:640:                isEqualTo: department,
+> lib\services\spark_ai_doubt_tracker.dart:642:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:643:                "year",
+  lib\services\spark_ai_doubt_tracker.dart:644:                isEqualTo: year,
+> lib\services\spark_ai_doubt_tracker.dart:646:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:647:                "section",
+  lib\services\spark_ai_doubt_tracker.dart:648:                isEqualTo: section,
+> lib\services\spark_ai_doubt_tracker.dart:650:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:651:                "teacherUid",
+  lib\services\spark_ai_doubt_tracker.dart:652:                isEqualTo: teacherUid,
+> lib\services\spark_ai_doubt_tracker.dart:654:              .where(
+  lib\services\spark_ai_doubt_tracker.dart:655:                "status",
+  lib\services\spark_ai_doubt_tracker.dart:656:                isEqualTo: "unread",
+> lib\services\spark_ai_doubt_tracker.dart:665:            existingAlertQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:666:          "subjectId",
+  lib\services\spark_ai_doubt_tracker.dart:667:          isEqualTo: subjectId.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:671:            existingAlertQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:672:          "subjectCode",
+  lib\services\spark_ai_doubt_tracker.dart:673:          isEqualTo: subjectCode.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:677:            existingAlertQuery.where(
+  lib\services\spark_ai_doubt_tracker.dart:678:          "subjectName",
+  lib\services\spark_ai_doubt_tracker.dart:679:          isEqualTo: subjectName.trim(),
+> lib\services\spark_ai_doubt_tracker.dart:713:          .collection(
+  lib\services\spark_ai_doubt_tracker.dart:714:            "spark_ai_doubt_alerts",
+  lib\services\spark_ai_doubt_tracker.dart:715:          )
+
+===== ACADEMIC DASHBOARD =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+
+class AcademicDashboardScreen extends StatelessWidget {
+  const AcademicDashboardScreen({super.key});
+
+  static const Color primaryColor = Color(0xFF6B4FD3);
+  static const Color darkPurple = Color(0xFF4D36A8);
+  static const Color lightPurple = Color(0xFFF2EEFF);
+  static const Color backgroundColor = Color(0xFFF7F7FB);
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> getStudentData() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw Exception('No student is currently logged in.');
+    }
+
+    final result = await FirebaseFirestore.instance
+        .collection('users')
+        .where('uid', isEqualTo: user.uid)
+        .limit(1)
+        .get();
+
+    if (result.docs.isEmpty) {
+      throw Exception('Student profile not found.');
+    }
+
+    return result.docs.first;
+  }
+
+  DateTime? _getDate(dynamic value) {
+    if (value == null) {
+      return null;
+    }
+
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    if (value is String) {
+      return DateTime.tryParse(value);
+    }
+
+    return null;
+  }
+
+  String _formatDate(dynamic value) {
+    final date = _getDate(value);
+
+    if (date == null) {
+      return '--';
+    }
+
+    return DateFormat('dd MMM yyyy').format(date);
+  }
+
+  String _formatShortDate(dynamic value) {
+    final date = _getDate(value);
+
+    if (date == null) {
+      return '--';
+    }
+
+    return DateFormat('dd MMM').format(date);
+  }
+
+  String _formatTime(dynamic value) {
+    final date = _getDate(value);
+
+    if (date == null) {
+      return '';
+    }
+
+    return DateFormat('hh:mm a').format(date);
+  }
+
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+
+    if (hour < 12) {
+      return 'Good Morning';
+    }
+
+    if (hour < 17) {
+      return 'Good Afternoon';
+    }
+
+    return 'Good Evening';
+  }
+
+  String _firstAvailableString(
+    Map<String, dynamic> data,
+    List<String> keys, {
+    String fallback = '',
+  }) {
+    for (final key in keys) {
+      final value = data[key];
+
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
+    }
+
+    return fallback;
+  }
+
+  bool _isCompletedAssignment(Map<String, dynamic> data) {
+    final status = data['status']?.toString().toLowerCase().trim();
+
+    return status == 'completed' ||
+        status == 'submitted' ||
+        status == 'done' ||
+        status == 'closed';
+  }
+
+  bool _isExpiredAssignment(Map<String, dynamic> data) {
+    final dueDate = _getDate(
+      data['dueDate'] ?? data['deadline'] ?? data['dueAt'],
+    );
+
+    if (dueDate == null) {
+      return false;
+    }
+
+    return dueDate.isBefore(DateTime.now()) &&
+        !_isCompletedAssignment(data);
+  }
+
+  bool _isUpcomingAssignment(Map<String, dynamic> data) {
+    if (_isCompletedAssignment(data)) {
+      return false;
+    }
+
+    final dueDate = _getDate(
+      data['dueDate'] ?? data['deadline'] ?? data['dueAt'],
+    );
+
+    if (dueDate == null) {
+      return true;
+    }
+
+    return !dueDate.isBefore(DateTime.now());
+  }
+
+  bool _isUpcomingEvent(Map<String, dynamic> data) {
+    final eventDate = _getDate(
+      data['eventDate'] ??
+          data['date'] ??
+          data['startDate'] ??
+          data['startAt'] ??
+          data['createdAt'],
+    );
+
+    if (eventDate == null) {
+      return true;
+    }
+
+    return !eventDate.isBefore(DateTime.now());
+  }
+
+  int _countAttendanceStatus(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
+    String wantedStatus,
+  ) {
+    int count = 0;
+
+    for (final doc in documents) {
+      final status = doc.data()['status']?.toString().toLowerCase().trim();
+
+      if (status == wantedStatus) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  int _countValidAttendanceRecords(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
+  ) {
+    int count = 0;
+
+    for (final doc in documents) {
+      final status = doc.data()['status']?.toString().toLowerCase().trim();
+
+      if (status == 'present' ||
+          status == 'absent' ||
+          status == 'late' ||
+          status == 'leave') {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  double _calculateAttendancePercentage(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
+  ) {
+    if (documents.isEmpty) {
+      return 0;
+    }
+
+    int present = 0;
+    int total = 0;
+
+    for (final doc in documents) {
+      final data = doc.data();
+      final status = data['status']?.toString().toLowerCase().trim();
+
+      if (status == null || status.isEmpty) {
+        continue;
+      }
+
+      if (status == 'present' ||
+          status == 'absent' ||
+          status == 'late' ||
+          status == 'leave') {
+        total++;
+
+        if (status == 'present' || status == 'late') {
+          present++;
+        }
+      }
+    }
+
+    if (total == 0) {
+      return 0;
+    }
+
+    return (present / total) * 100;
+  }
+
+  Color _attendanceColor(double percentage) {
+    if (percentage >= 90) {
+      return Colors.green;
+    }
+
+    if (percentage >= 75) {
+      return Colors.orange;
+    }
+
+    return Colors.red;
+  }
+
+  String _attendanceStatus(double percentage, int attendanceCount) {
+    if (attendanceCount == 0) {
+      return 'No attendance data yet';
+    }
+
+    if (percentage >= 90) {
+      return 'Excellent attendance';
+    }
+
+    if (percentage >= 75) {
+      return 'Attendance needs attention';
+    }
+
+    return 'Attendance is at risk';
+  }
+
+  String _getAcademicPriority({
+    required double attendance,
+    required int pendingAssignments,
+    required int overdueAssignments,
+    required int upcomingEvents,
+    required int pendingLeaves,
+  }) {
+    if (attendance > 0 && attendance < 75) {
+      return 'Improve attendance';
+    }
+
+    if (overdueAssignments > 0) {
+      return 'Complete overdue work';
+    }
+
+    if (pendingAssignments >= 3) {
+      return 'Focus on assignments';
+    }
+
+    if (pendingLeaves > 0) {
+      return 'Check leave requests';
+    }
+
+    if (upcomingEvents > 0) {
+      return 'Stay updated with events';
+    }
+
+    return 'Maintain your learning rhythm';
+  }
+
+  String _getInsightMessage({
+    required double attendance,
+    required int pendingAssignments,
+    required int overdueAssignments,
+    required int upcomingEvents,
+    required int pendingLeaves,
+  }) {
+    if (attendance > 0 && attendance < 75) {
+      return 'Your attendance needs immediate attention. Try to attend upcoming classes regularly and avoid unnecessary absences.';
+    }
+
+    if (overdueAssignments > 0) {
+      return 'You have overdue academic work. Complete the oldest pending task first to get back on track.';
+    }
+
+    if (pendingAssignments >= 3) {
+      return 'You have several pending assignments. Create a small study plan and complete them one by one.';
+    }
+
+    if (attendance >= 90 && pendingAssignments == 0) {
+      return 'Excellent work! Your attendance and academic workload look healthy. Keep maintaining this consistency.';
+    }
+
+    if (upcomingEvents > 0) {
+      return 'Your academic schedule looks manageable. Keep an eye on upcoming events and continue your regular study routine.';
+    }
+
+    if (pendingLeaves > 0) {
+      return 'You have a leave request awaiting attention. Check its current status when convenient.';
+    }
+
+    return 'Stay consistent with your classes, assignments and academic activities. Small daily progress creates strong results.';
+  }
+
+  int _calculateAcademicScore({
+    required double attendance,
+    required int pendingAssignments,
+    required int overdueAssignments,
+    required int upcomingEvents,
+    required int pendingLeaves,
+  }) {
+    double score = 60;
+
+    if (attendance >= 90) {
+      score += 25;
+    } else if (attendance >= 80) {
+      score += 18;
+    } else if (attendance >= 75) {
+      score += 10;
+    } else if (attendance > 0) {
+      score -= 10;
+    }
+
+    if (pendingAssignments == 0) {
+      score += 10;
+    } else if (pendingAssignments <= 2) {
+      score += 5;
+    } else {
+      score -= 5;
+    }
+
+    if (overdueAssignments > 0) {
+      score -= overdueAssignments * 8;
+    }
+
+    if (upcomingEvents > 0) {
+      score += 2;
+    }
+
+    if (pendingLeaves > 0) {
+      score -= 2;
+    }
+
+    return score.clamp(0, 100).round();
+  }
+
+  String _scoreLabel(int score) {
+    if (score >= 90) {
+      return 'Excellent';
+    }
+
+    if (score >= 75) {
+      return 'Good';
+    }
+
+    if (score >= 60) {
+      return 'Needs Attention';
+    }
+
+    return 'Needs Improvement';
+  }
+
+  Color _scoreColor(int score) {
+    if (score >= 90) {
+      return Colors.green;
+    }
+
+    if (score >= 75) {
+      return primaryColor;
+    }
+
+    if (score >= 60) {
+      return Colors.orange;
+    }
+
+    return Colors.red;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        future: getStudentData(),
+        builder: (context, studentSnapshot) {
+          if (studentSnapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(
+                color: primaryColor,
+              ),
+            );
+          }
+
+          if (studentSnapshot.hasError) {
+            return _ErrorView(
+              message: studentSnapshot.error.toString(),
+              onRetry: () {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => const AcademicDashboardScreen(),
+                  ),
+                );
+              },
+            );
+          }
+
+          if (!studentSnapshot.hasData) {
+            return const _ErrorView(
+              message: 'Unable to load student information.',
+            );
+          }
+
+          final studentData = studentSnapshot.data!.data() ?? {};
+
+          final studentName = _firstAvailableString(
+            studentData,
+            ['name', 'studentName', 'fullName', 'displayName'],
+            fallback: 'Student',
+          );
+
+          final registerNumber = _firstAvailableString(
+            studentData,
+            ['registerNo', 'rollNo', 'registerNumber', 'rollNumber'],
+            fallback: 'Not available',
+          );
+
+          final department = _firstAvailableString(
+            studentData,
+            ['department', 'dept'],
+          );
+
+          final year = _firstAvailableString(
+            studentData,
+            ['year'],
+          );
+
+          final section = _firstAvailableString(
+            studentData,
+            ['section'],
+          );
+
+          final studentId = _firstAvailableString(
+            studentData,
+            ['uid', 'studentId'],
+            fallback: FirebaseAuth.instance.currentUser?.uid ?? '',
+          );
+
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('attendance')
+                .where('studentId', isEqualTo: studentId)
+                .snapshots(),
+            builder: (context, attendanceSnapshot) {
+              final attendanceDocs =
+                  attendanceSnapshot.data?.docs ??
+                  <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+              final attendancePercentage =
+                  _calculateAttendancePercentage(attendanceDocs);
+
+              final presentCount =
+                  _countAttendanceStatus(attendanceDocs, 'present');
+
+              final absentCount =
+                  _countAttendanceStatus(attendanceDocs, 'absent');
+
+              final lateCount =
+                  _countAttendanceStatus(attendanceDocs, 'late');
+
+              final leaveAttendanceCount =
+                  _countAttendanceStatus(attendanceDocs, 'leave');
+
+              final validAttendanceCount =
+                  _countValidAttendanceRecords(attendanceDocs);
+
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: FirebaseFirestore.instance
+                    .collection('assignments')
+                    .orderBy('createdAt', descending: true)
+                    .snapshots(),
+                builder: (context, assignmentSnapshot) {
+                  final assignmentDocs =
+                      assignmentSnapshot.data?.docs ??
+                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+                  final assignments = assignmentDocs
+                      .map((doc) => doc.data())
+                      .toList();
+
+                  final completedAssignments = assignments
+                      .where(_isCompletedAssignment)
+                      .length;
+
+                  final pendingAssignments =
+                      assignments.where(_isUpcomingAssignment).length;
+
+                  final overdueAssignments =
+                      assignments.where(_isExpiredAssignment).length;
+
+                  final upcomingAssignmentList = assignments
+                      .where(_isUpcomingAssignment)
+                      .toList();
+
+                  upcomingAssignmentList.sort((a, b) {
+                    final aDate = _getDate(
+                      a['dueDate'] ?? a['deadline'] ?? a['dueAt'],
+                    );
+
+                    final bDate = _getDate(
+                      b['dueDate'] ?? b['deadline'] ?? b['dueAt'],
+                    );
+
+                    if (aDate == null && bDate == null) {
+                      return 0;
+                    }
+
+                    if (aDate == null) {
+                      return 1;
+                    }
+
+                    if (bDate == null) {
+                      return -1;
+                    }
+
+                    return aDate.compareTo(bDate);
+                  });
+
+                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: FirebaseFirestore.instance
+                        .collection('events')
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, eventSnapshot) {
+                      final eventDocs =
+                          eventSnapshot.data?.docs ??
+                          <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+                      final events = eventDocs
+                          .map((doc) => doc.data())
+                          .where(_isUpcomingEvent)
+                          .toList();
+
+                      events.sort((a, b) {
+                        final aDate = _getDate(
+                          a['eventDate'] ??
+                              a['date'] ??
+                              a['startDate'] ??
+                              a['startAt'] ??
+                              a['createdAt'],
+                        );
+
+                        final bDate = _getDate(
+                          b['eventDate'] ??
+                              b['date'] ??
+                              b['startDate'] ??
+                              b['startAt'] ??
+                              b['createdAt'],
+                        );
+
+                        if (aDate == null && bDate == null) {
+                          return 0;
+                        }
+
+                        if (aDate == null) {
+                          return 1;
+                        }
+
+                        if (bDate == null) {
+                          return -1;
+                        }
+
+                        return aDate.compareTo(bDate);
+                      });
+
+                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        stream: FirebaseFirestore.instance
+                            .collection('leave_requests')
+                            .where(
+                              'studentUid',
+                              isEqualTo:
+                                  FirebaseAuth.instance.currentUser?.uid,
+                            )
+                            .snapshots(),
+                        builder: (context, leaveSnapshot) {
+                          final leaveDocs =
+                              leaveSnapshot.data?.docs ??
+                              <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+                          final pendingLeaves = leaveDocs.where((doc) {
+                            final status = doc
+                                .data()['status']
+                                ?.toString()
+                                .toLowerCase()
+                                .trim();
+
+                            return status == 'pending';
+                          }).length;
+
+                          final approvedLeaves = leaveDocs.where((doc) {
+                            final status = doc
+                                .data()['status']
+                                ?.toString()
+                                .toLowerCase()
+                                .trim();
+
+                            return status == 'approved';
+                          }).length;
+
+                          final rejectedLeaves = leaveDocs.where((doc) {
+                            final status = doc
+                                .data()['status']
+                                ?.toString()
+                                .toLowerCase()
+                                .trim();
+
+                            return status == 'rejected';
+                          }).length;
+
+                          final academicScore = _calculateAcademicScore(
+                            attendance: attendancePercentage,
+                            pendingAssignments: pendingAssignments,
+                            overdueAssignments: overdueAssignments,
+                            upcomingEvents: events.length,
+                            pendingLeaves: pendingLeaves,
+                          );
+
+                          final priority = _getAcademicPriority(
+                            attendance: attendancePercentage,
+                            pendingAssignments: pendingAssignments,
+                            overdueAssignments: overdueAssignments,
+                            upcomingEvents: events.length,
+                            pendingLeaves: pendingLeaves,
+                          );
+
+                          final insightMessage = _getInsightMessage(
+                            attendance: attendancePercentage,
+                            pendingAssignments: pendingAssignments,
+                            overdueAssignments: overdueAssignments,
+                            upcomingEvents: events.length,
+                            pendingLeaves: pendingLeaves,
+                          );
+
+                          return RefreshIndicator(
+                            color: primaryColor,
+                            onRefresh: () async {
+                              await Future.delayed(
+                                const Duration(milliseconds: 500),
+                              );
+                            },
+                            child: CustomScrollView(
+                              physics:
+                                  const AlwaysScrollableScrollPhysics(),
+                              slivers: [
+                                SliverToBoxAdapter(
+                                  child: _buildHeader(
+                                    studentName,
+                                    registerNumber,
+                                    department,
+                                    year,
+                                    section,
+                                  ),
+                                ),
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    16,
+                                    16,
+                                    35,
+                                  ),
+                                  sliver: SliverList(
+                                    delegate: SliverChildListDelegate(
+                                      [
+                                        _buildSparkAIInsightCard(
+                                          academicScore: academicScore,
+                                          priority: priority,
+                                          message: insightMessage,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildSectionTitle(
+                                          'Academic Overview',
+                                          'A clear summary of your current academic activity',
+                                        ),
+                                        const SizedBox(height: 12),
+                                        _buildOverviewGrid(
+                                          attendancePercentage:
+                                              attendancePercentage,
+                                          attendanceTotal:
+                                              validAttendanceCount,
+                                          presentCount: presentCount,
+                                          absentCount: absentCount,
+                                          lateCount: lateCount,
+                                          leaveAttendanceCount:
+                                              leaveAttendanceCount,
+                                          pendingAssignments:
+                                              pendingAssignments,
+                                          overdueAssignments:
+                                              overdueAssignments,
+                                          completedAssignments:
+                                              completedAssignments,
+                                          upcomingEvents: events.length,
+                                          pendingLeaves: pendingLeaves,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildAttendanceCard(
+                                          attendancePercentage,
+                                          validAttendanceCount,
+                                          presentCount,
+                                          absentCount,
+                                          lateCount,
+                                          leaveAttendanceCount,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildAssignmentsCard(
+                                          assignments.length,
+                                          completedAssignments,
+                                          pendingAssignments,
+                                          overdueAssignments,
+                                          upcomingAssignmentList,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildEventsCard(events),
+                                        const SizedBox(height: 22),
+                                        _buildLeaveCard(
+                                          leaveDocs.length,
+                                          pendingLeaves,
+                                          approvedLeaves,
+                                          rejectedLeaves,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildSectionTitle(
+                                          'Academic Focus',
+                                          'Areas that currently need your attention',
+                                        ),
+                                        const SizedBox(height: 12),
+                                        _buildFocusCard(
+                                          attendancePercentage,
+                                          pendingAssignments,
+                                          overdueAssignments,
+                                          events.length,
+                                          pendingLeaves,
+                                        ),
+                                        const SizedBox(height: 22),
+                                        _buildDailyAdviceCard(
+                                          attendancePercentage,
+                                          pendingAssignments,
+                                          overdueAssignments,
+                                          events.length,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    String studentName,
+    String registerNumber,
+    String department,
+    String year,
+    String section,
+  ) {
+    final classParts = <String>[
+      if (department.isNotEmpty) department,
+      if (year.isNotEmpty) 'Year $year',
+      if (section.isNotEmpty) 'Section $section',
+    ];
+
+    final classInfo =
+        classParts.isEmpty ? 'Student Profile' : classParts.join(' • ');
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 25, 20, 28),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            darkPurple,
+            primaryColor,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(32),
+          bottomRight: Radius.circular(32),
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Text(
+                    'SparkAI Academic Insights',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 25),
+            Text(
+              '${_getGreeting()},',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.78),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              studentName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 13,
+                vertical: 11,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    classInfo,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Register No: $registerNumber',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.76),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSparkAIInsightCard({
+    required int academicScore,
+    required String priority,
+    required String message,
+  }) {
+    final scoreColor = _scoreColor(academicScore);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: primaryColor.withValues(alpha: 0.10),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+        border: Border.all(
+          color: primaryColor.withValues(alpha: 0.08),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: lightPurple,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Icon(
+                  Icons.psychology_alt_rounded,
+                  color: primaryColor,
+                  size: 27,
+                ),
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'SparkAI Insight',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF252331),
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Your academic health at a glance',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 78,
+                height: 78,
+                decoration: BoxDecoration(
+                  color: scoreColor.withValues(alpha: 0.10),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    '$academicScore',
+                    style: TextStyle(
+                      color: scoreColor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Academic Score',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _scoreLabel(academicScore),
+                      style: TextStyle(
+                        color: scoreColor,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Calculated from your current academic activity.',
+                      style: TextStyle(
+                        color: Color(0xFF777380),
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9F8FE),
+              borderRadius: BorderRadius.circular(17),
+            ),
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF4B4858),
+                fontSize: 13.5,
+                height: 1.55,
+              ),
+            ),
+          ),
+          const SizedBox(height: 15),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 13,
+              vertical: 11,
+            ),
+            decoration: BoxDecoration(
+              color: lightPurple,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.flag_rounded,
+                  color: primaryColor,
+                  size: 19,
+                ),
+                const SizedBox(width: 9),
+                const Text(
+                  'Current priority',
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    priority,
+                    style: const TextStyle(
+                      color: primaryColor,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(
+    String title,
+    String subtitle,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: Color(0xFF252331),
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            color: Colors.grey,
+            fontSize: 12,
+            height: 1.35,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOverviewGrid({
+    required double attendancePercentage,
+    required int attendanceTotal,
+    required int presentCount,
+    required int absentCount,
+    required int lateCount,
+    required int leaveAttendanceCount,
+    required int pendingAssignments,
+    required int overdueAssignments,
+    required int completedAssignments,
+    required int upcomingEvents,
+    required int pendingLeaves,
+  }) {
+    return Column(
+      children: [
+        _attendanceOverviewCard(
+          attendancePercentage: attendancePercentage,
+          attendanceTotal: attendanceTotal,
+          presentCount: presentCount,
+          absentCount: absentCount,
+          lateCount: lateCount,
+          leaveAttendanceCount: leaveAttendanceCount,
+        ),
+        const SizedBox(height: 12),
+        GridView.count(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.05,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            _overviewCard(
+              icon: Icons.assignment_rounded,
+              title: 'Assignments',
+              value: '$pendingAssignments',
+              subtitle: overdueAssignments > 0
+                  ? '$overdueAssignments overdue'
+                  : '$completedAssignments completed',
+              iconColor: overdueAssignments > 0
+                  ? Colors.red
+                  : primaryColor,
+            ),
+            _overviewCard(
+              icon: Icons.event_rounded,
+              title: 'Events',
+              value: '$upcomingEvents',
+              subtitle: upcomingEvents == 0
+                  ? 'Nothing upcoming'
+                  : 'Upcoming events',
+              iconColor: Colors.orange,
+            ),
+            _overviewCard(
+              icon: Icons.description_rounded,
+              title: 'Leave',
+              value: '$pendingLeaves',
+              subtitle: pendingLeaves == 0
+                  ? 'No pending requests'
+                  : 'Awaiting review',
+              iconColor: Colors.teal,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _attendanceOverviewCard({
+    required double attendancePercentage,
+    required int attendanceTotal,
+    required int presentCount,
+    required int absentCount,
+    required int lateCount,
+    required int leaveAttendanceCount,
+  }) {
+    final color = _attendanceColor(attendancePercentage);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(
+          color: color.withValues(alpha: 0.10),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.025),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.calendar_month_rounded,
+                  color: color,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Attendance',
+                      style: TextStyle(
+                        color: Color(0xFF302D3A),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Current attendance details',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    attendancePercentage == 0
+                        ? '--'
+                        : '${attendancePercentage.toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      color: color,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    attendanceTotal == 0
+                        ? 'No records'
+                        : '$attendanceTotal records',
+                    style: const TextStyle(
+                      color: Colors.grey,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: attendancePercentage == 0
+                  ? 0
+                  : (attendancePercentage / 100).clamp(0.0, 1.0),
+              minHeight: 8,
+              backgroundColor: Colors.grey.shade200,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Text(
+            _attendanceStatus(
+              attendancePercentage,
+              attendanceTotal,
+            ),
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _overviewAttendanceDetail(
+                  icon: Icons.check_circle_rounded,
+                  title: 'Present',
+                  value: presentCount,
+                  color: Colors.green,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _overviewAttendanceDetail(
+                  icon: Icons.cancel_rounded,
+                  title: 'Absent',
+                  value: absentCount,
+                  color: Colors.red,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _overviewAttendanceDetail(
+                  icon: Icons.schedule_rounded,
+                  title: 'Late',
+                  value: lateCount,
+                  color: Colors.orange,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _overviewAttendanceDetail(
+                  icon: Icons.event_busy_rounded,
+                  title: 'Leave',
+                  value: leaveAttendanceCount,
+                  color: Colors.teal,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overviewAttendanceDetail({
+    required IconData icon,
+    required String title,
+    required int value,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 10,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            color: color,
+            size: 17,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            '$value',
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overviewCard({
+    required IconData icon,
+    required String title,
+    required String value,
+    required String subtitle,
+    required Color iconColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(
+          color: Colors.black.withValues(alpha: 0.045),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  icon,
+                  color: iconColor,
+                  size: 20,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Color(0xFF252331),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFF34313F),
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: iconColor,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttendanceCard(
+    double attendancePercentage,
+    int attendanceCount,
+    int presentCount,
+    int absentCount,
+    int lateCount,
+    int leaveCount,
+  ) {
+    final color = _attendanceColor(attendancePercentage);
+
+    return _sectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconBox(
+                Icons.show_chart_rounded,
+                color,
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Attendance Health',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Detailed attendance breakdown',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                attendancePercentage == 0
+                    ? '--'
+                    : '${attendancePercentage.toStringAsFixed(1)}%',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: attendancePercentage == 0
+                  ? 0
+                  : (attendancePercentage / 100).clamp(0.0, 1.0),
+              minHeight: 11,
+              backgroundColor: Colors.grey.shade200,
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _attendanceStatus(
+              attendancePercentage,
+              attendanceCount,
+            ),
+            style: TextStyle(
+              color: color,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _attendanceMiniStat(
+                  'Present',
+                  '$presentCount',
+                  Colors.green,
+                  Icons.check_circle_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _attendanceMiniStat(
+                  'Absent',
+                  '$absentCount',
+                  Colors.red,
+                  Icons.cancel_rounded,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _attendanceMiniStat(
+                  'Late',
+                  '$lateCount',
+                  Colors.orange,
+                  Icons.schedule_rounded,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _attendanceMiniStat(
+                  'Leave',
+                  '$leaveCount',
+                  Colors.teal,
+                  Icons.event_busy_rounded,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F8FA),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Text(
+              'Total attendance records: $attendanceCount',
+              style: const TextStyle(
+                color: Colors.grey,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _attendanceMiniStat(
+    String title,
+    String value,
+    Color color,
+    IconData icon,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 11,
+        vertical: 11,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            color: color,
+            size: 17,
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAssignmentsCard(
+    int total,
+    int completed,
+    int pending,
+    int overdue,
+    List<Map<String, dynamic>> upcomingAssignments,
+  ) {
+    return _sectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconBox(
+                Icons.assignment_rounded,
+                primaryColor,
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Assignments',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Your current assignment workload',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _countBox(
+                  'Total',
+                  '$total',
+                  Colors.blueGrey,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _countBox(
+                  'Pending',
+                  '$pending',
+                  primaryColor,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _countBox(
+                  'Done',
+                  '$completed',
+                  Colors.green,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _countBox(
+                  'Overdue',
+                  '$overdue',
+                  overdue > 0 ? Colors.red : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Upcoming Assignment Work',
+            style: TextStyle(
+              color: Color(0xFF302D3A),
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (upcomingAssignments.isEmpty)
+            _emptySmallState(
+              Icons.task_alt_rounded,
+              'No pending assignments',
+              'You are currently caught up.',
+              Colors.green,
+            )
+          else
+            Column(
+              children: [
+                for (final assignment
+                    in upcomingAssignments.take(5)) ...[
+                  _buildAssignmentItem(assignment),
+                  if (assignment != upcomingAssignments.take(5).last)
+                    Divider(
+                      height: 18,
+                      color: Colors.grey.shade200,
+                    ),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAssignmentItem(
+    Map<String, dynamic> assignment,
+  ) {
+    final title = _firstAvailableString(
+      assignment,
+      ['title', 'assignmentTitle', 'name'],
+      fallback: 'Assignment',
+    );
+
+    final subject = _firstAvailableString(
+      assignment,
+      ['subjectName', 'subject', 'subjectCode'],
+      fallback: 'Academic work',
+    );
+
+    final dueDate = assignment['dueDate'] ??
+        assignment['deadline'] ??
+        assignment['dueAt'];
+
+    final expired = _isExpiredAssignment(assignment);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 10,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _iconBox(
+            expired
+                ? Icons.warning_rounded
+                : Icons.assignment_rounded,
+            expired ? Colors.red : primaryColor,
+            size: 40,
+            iconSize: 20,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF292633),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.grey,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.event_rounded,
+                      size: 14,
+                      color: expired ? Colors.red : Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      dueDate == null
+                          ? 'Due date not available'
+                          : 'Due ${_formatDate(dueDate)}',
+                      style: TextStyle(
+                        color: expired ? Colors.red : Colors.grey,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (expired)
+            _statusChip(
+              'OVERDUE',
+              Colors.red,
+            )
+          else
+            _statusChip(
+              'PENDING',
+              primaryColor,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEventsCard(
+    List<Map<String, dynamic>> events,
+  ) {
+    return _sectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconBox(
+                Icons.event_rounded,
+                Colors.orange,
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Upcoming Events',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Academic events you should keep track of',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  '${events.length}',
+                  style: const TextStyle(
+                    color: Colors.orange,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 17),
+          if (events.isEmpty)
+            _emptySmallState(
+              Icons.event_available_rounded,
+              'No upcoming events',
+              'There are no upcoming events available right now.',
+              Colors.orange,
+            )
+          else
+            Column(
+              children: [
+                for (final event in events.take(6)) ...[
+                  _buildEventItem(event),
+                  if (event != events.take(6).last)
+                    Divider(
+                      height: 18,
+                      color: Colors.grey.shade200,
+                    ),
+                ],
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEventItem(
+    Map<String, dynamic> event,
+  ) {
+    final title = _firstAvailableString(
+      event,
+      ['title', 'eventName', 'name'],
+      fallback: 'Academic Event',
+    );
+
+    final description = _firstAvailableString(
+      event,
+      ['description', 'message', 'details'],
+      fallback: 'Academic activity',
+    );
+
+    final eventDate = event['eventDate'] ??
+        event['date'] ??
+        event['startDate'] ??
+        event['startAt'] ??
+        event['createdAt'];
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 48,
+          height: 54,
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.calendar_today_rounded,
+                color: Colors.orange,
+                size: 17,
+              ),
+              const SizedBox(height: 3),
+              Text(
+                _formatShortDate(eventDate),
+                style: const TextStyle(
+                  color: Colors.orange,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF292633),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 11.5,
+                  height: 1.35,
+                ),
+              ),
+              if (_formatTime(eventDate).isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.access_time_rounded,
+                      size: 13,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _formatTime(eventDate),
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLeaveCard(
+    int total,
+    int pending,
+    int approved,
+    int rejected,
+  ) {
+    return _sectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconBox(
+                Icons.description_rounded,
+                Colors.teal,
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Leave Requests',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Current status of your leave requests',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _leaveStat(
+                  'Total',
+                  total,
+                  Colors.blueGrey,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _leaveStat(
+                  'Pending',
+                  pending,
+                  Colors.orange,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _leaveStat(
+                  'Approved',
+                  approved,
+                  Colors.green,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _leaveStat(
+                  'Rejected',
+                  rejected,
+                  Colors.red,
+                ),
+              ),
+            ],
+          ),
+          if (pending > 0) ...[
+            const SizedBox(height: 15),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.pending_actions_rounded,
+                    color: Colors.orange,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      '$pending leave request${pending == 1 ? '' : 's'} awaiting review.',
+                      style: const TextStyle(
+                        color: Colors.orange,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _leaveStat(
+    String title,
+    int value,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 12,
+        horizontal: 5,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$value',
+            style: TextStyle(
+              color: color,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFocusCard(
+    double attendance,
+    int pendingAssignments,
+    int overdueAssignments,
+    int upcomingEvents,
+    int pendingLeaves,
+  ) {
+    final List<_FocusItem> items = [];
+
+    if (attendance > 0 && attendance < 75) {
+      items.add(
+        const _FocusItem(
+          icon: Icons.warning_rounded,
+          title: 'Attendance',
+          description:
+              'Your attendance is below the safe level. Prioritize regular class attendance.',
+          color: Colors.red,
+        ),
+      );
+    } else if (attendance > 0 && attendance < 90) {
+      items.add(
+        const _FocusItem(
+          icon: Icons.info_rounded,
+          title: 'Attendance',
+          description:
+              'Try to keep your attendance above 90% for a healthier academic record.',
+          color: Colors.orange,
+        ),
+      );
+    }
+
+    if (overdueAssignments > 0) {
+      items.add(
+        _FocusItem(
+          icon: Icons.priority_high_rounded,
+          title: 'Overdue work',
+          description:
+              '$overdueAssignments assignment${overdueAssignments == 1 ? '' : 's'} need immediate attention.',
+          color: Colors.red,
+        ),
+      );
+    } else if (pendingAssignments > 0) {
+      items.add(
+        _FocusItem(
+          icon: Icons.assignment_late_rounded,
+          title: 'Pending assignments',
+          description:
+              '$pendingAssignments assignment${pendingAssignments == 1 ? '' : 's'} currently need completion.',
+          color: primaryColor,
+        ),
+      );
+    }
+
+    if (pendingLeaves > 0) {
+      items.add(
+        _FocusItem(
+          icon: Icons.pending_actions_rounded,
+          title: 'Leave request',
+          description:
+              '$pendingLeaves leave request${pendingLeaves == 1 ? '' : 's'} awaiting review.',
+          color: Colors.teal,
+        ),
+      );
+    }
+
+    if (upcomingEvents > 0) {
+      items.add(
+        _FocusItem(
+          icon: Icons.event_available_rounded,
+          title: 'Upcoming events',
+          description:
+              '$upcomingEvents upcoming academic event${upcomingEvents == 1 ? '' : 's'} available.',
+          color: Colors.orange,
+        ),
+      );
+    }
+
+    if (items.isEmpty) {
+      items.add(
+        const _FocusItem(
+          icon: Icons.check_circle_rounded,
+          title: 'Everything looks good',
+          description:
+              'No major academic attention areas were detected right now.',
+          color: Colors.green,
+        ),
+      );
+    }
+
+    return _sectionCard(
+      child: Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            _buildFocusItem(items[i]),
+            if (i != items.length - 1)
+              Divider(
+                height: 25,
+                color: Colors.grey.shade200,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFocusItem(
+    _FocusItem item,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _iconBox(
+          item.icon,
+          item.color,
+          size: 42,
+          iconSize: 21,
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.title,
+                style: const TextStyle(
+                  color: Color(0xFF292633),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                item.description,
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontSize: 12,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDailyAdviceCard(
+    double attendance,
+    int pendingAssignments,
+    int overdueAssignments,
+    int upcomingEvents,
+  ) {
+    String message;
+    IconData icon;
+
+    if (attendance > 0 && attendance < 75) {
+      message =
+          'Make attendance your first priority. Being present consistently will help protect your academic progress.';
+      icon = Icons.school_rounded;
+    } else if (overdueAssignments > 0) {
+      message =
+          'Start with your overdue assignment before taking on new academic work.';
+      icon = Icons.edit_note_rounded;
+    } else if (pendingAssignments > 0) {
+      message =
+          'Spend a focused study session completing one pending assignment today.';
+      icon = Icons.timer_rounded;
+    } else if (upcomingEvents > 0) {
+      message =
+          'Stay aware of your upcoming academic events while continuing your normal study routine.';
+      icon = Icons.lightbulb_rounded;
+    } else {
+      message =
+          'You are in a good position. Use some time today for revision, practice questions or learning something new.';
+      icon = Icons.auto_awesome_rounded;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            lightPurple,
+            Colors.white,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(23),
+        border: Border.all(
+          color: primaryColor.withValues(alpha: 0.10),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _iconBox(
+            icon,
+            primaryColor,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Today\'s Advice',
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  message,
+                  style: const TextStyle(
+                    color: Color(0xFF4B4858),
+                    fontSize: 12.5,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required Widget child,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(19),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: Colors.black.withValues(alpha: 0.045),
+        ),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _iconBox(
+    IconData icon,
+    Color color, {
+    double size = 44,
+    double iconSize = 23,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(
+        icon,
+        color: color,
+        size: iconSize,
+      ),
+    );
+  }
+
+  Widget _countBox(
+    String title,
+    String value,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: 11,
+        horizontal: 3,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusChip(
+    String text,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 7,
+        vertical: 5,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 8,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+
+  Widget _emptySmallState(
+    IconData icon,
+    String title,
+    String subtitle,
+    Color color,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            icon,
+            color: color,
+            size: 31,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.grey,
+              fontSize: 11,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusItem {
+  final IconData icon;
+  final String title;
+  final String description;
+  final Color color;
+
+  const _FocusItem({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.color,
+  });
+}
+
+class _ErrorView extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+
+  const _ErrorView({
+    required this.message,
+    this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 70,
+              height: 70,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                color: Colors.red,
+                size: 38,
+              ),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'Unable to load academic insights',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.grey,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: onRetry,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF6B4FD3),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Try Again'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+===== SPARKAI DOUBT TRACKER =====
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+class SparkAIDoubtTracker {
+  static final FirebaseFirestore _firestore =
+      FirebaseFirestore.instance;
+
+  static final FirebaseAuth _auth =
+      FirebaseAuth.instance;
+
+  // ============================================================
+  // SETTINGS
+  // ============================================================
+
+  static const int repeatedDoubtThreshold = 3;
+
+  // ============================================================
+  // SAVE STUDENT DOUBT
+  // ============================================================
+
+  static Future<void> saveDoubt({
+    required String question,
+    String? subjectId,
+    String? subjectName,
+    String? subjectCode,
+  }) async {
+    final String cleanQuestion = question.trim();
+
+    if (cleanQuestion.isEmpty) {
+      return;
+    }
+
+    try {
+      // ==========================================================
+      // CURRENT USER
+      // ==========================================================
+
+      final User? user = _auth.currentUser;
+
+      if (user == null) {
+        debugPrint("SparkAI Tracker: User not logged in.");
+        return;
+      }
+
+      // ==========================================================
+      // STUDENT PROFILE
+      // ==========================================================
+
+      final QuerySnapshot<Map<String, dynamic>> userQuery =
+          await _firestore
+              .collection("users")
+              .where(
+                "uid",
+                isEqualTo: user.uid,
+              )
+              .limit(1)
+              .get();
+
+      Map<String, dynamic> userData = {};
+
+      if (userQuery.docs.isNotEmpty) {
+        userData = userQuery.docs.first.data();
+      }
+
+      // ==========================================================
+      // STUDENT INFORMATION
+      // ==========================================================
+
+      final String studentName =
+          userData["name"]?.toString().trim().isNotEmpty == true
+              ? userData["name"].toString().trim()
+              : "Student";
+
+      final String registerNo =
+          userData["registerNo"]?.toString().trim() ?? "";
+
+      final String department =
+          userData["department"]?.toString().trim() ?? "";
+
+      final String year =
+          userData["year"]?.toString().trim() ?? "";
+
+      final String section =
+          userData["section"]?.toString().trim() ?? "";
+
+      // ==========================================================
+      // SUBJECT INFORMATION
+      // ==========================================================
+
+      final String cleanSubjectId =
+          subjectId?.trim() ?? "";
+
+      final String cleanSubjectName =
+          subjectName?.trim() ?? "";
+
+      final String cleanSubjectCode =
+          subjectCode?.trim() ?? "";
+
+      // ==========================================================
+      // IMPORTANT
+      //
+      // A repeated doubt MUST belong to a subject.
+      // Otherwise AI doubts from different subjects could
+      // accidentally be counted together.
+      // ==========================================================
+
+      if (cleanSubjectId.isEmpty &&
+          cleanSubjectName.isEmpty &&
+          cleanSubjectCode.isEmpty) {
+        debugPrint(
+          "SparkAI Tracker: Subject information missing. "
+          "Doubt will be saved, but repeated-doubt alert "
+          "will not be generated.",
+        );
+      }
+
+      // ==========================================================
+      // NORMALIZE QUESTION
+      // ==========================================================
+
+      final String normalizedQuestion =
+          _normalizeQuestion(cleanQuestion);
+
+      // ==========================================================
+      // SAVE DOUBT
+      // ==========================================================
+
+      final DocumentReference<Map<String, dynamic>>
+          doubtReference =
+          await _firestore
+              .collection("spark_ai_doubts")
+              .add({
+        "question": cleanQuestion,
+        "normalizedQuestion": normalizedQuestion,
+
+        // Student
+        "studentUid": user.uid,
+        "studentName": studentName,
+        "registerNo": registerNo,
+
+        // Class
+        "department": department,
+        "year": year,
+        "section": section,
+
+        // Subject
+        "subjectId": cleanSubjectId,
+        "subjectName": cleanSubjectName,
+        "subjectCode": cleanSubjectCode,
+
+        // Time
+        "createdAt": FieldValue.serverTimestamp(),
+      });
+
+      debugPrint("======================================");
+      debugPrint("SparkAI doubt saved successfully.");
+      debugPrint("Doubt ID: ${doubtReference.id}");
+      debugPrint("Student: $studentName");
+      debugPrint("Subject ID: $cleanSubjectId");
+      debugPrint("Subject Name: $cleanSubjectName");
+      debugPrint("Subject Code: $cleanSubjectCode");
+      debugPrint("Question: $cleanQuestion");
+      debugPrint("======================================");
+
+      // ==========================================================
+      // CHECK REPEATED DOUBT
+      // ==========================================================
+
+      await _checkForRepeatedDoubt(
+        normalizedQuestion: normalizedQuestion,
+        originalQuestion: cleanQuestion,
+        currentStudentUid: user.uid,
+        department: department,
+        year: year,
+        section: section,
+        subjectId: cleanSubjectId,
+        subjectName: cleanSubjectName,
+        subjectCode: cleanSubjectCode,
+      );
+    } catch (e) {
+      debugPrint("======================================");
+      debugPrint("SparkAI doubt tracking error:");
+      debugPrint("$e");
+      debugPrint("======================================");
+    }
+  }
+
+  // ============================================================
+  // FIND SUBJECT TEACHER
+  //
+  // IMPORTANT:
+  // We ONLY return a teacher when the subject actually matches.
+  //
+  // We DO NOT:
+  // - choose the first teacher
+  // - use department alone
+  // - use document ID as UID
+  // - randomly fallback to another teacher
+  // ============================================================
+
+  static Future<Map<String, dynamic>?>
+      _findSubjectTeacher({
+    required String department,
+    required String subjectId,
+    required String subjectName,
+    required String subjectCode,
+  }) async {
+    try {
+      final QuerySnapshot<Map<String, dynamic>>
+          teacherSnapshot =
+          await _firestore
+              .collection("users")
+              .where(
+                "role",
+                isEqualTo: "Subject Teacher",
+              )
+              .get();
+
+      if (teacherSnapshot.docs.isEmpty) {
+        debugPrint(
+          "SparkAI Tracker: No Subject Teacher accounts found.",
+        );
+        return null;
+      }
+
+      final String wantedDepartment =
+          _normalizeValue(department);
+
+      final String wantedSubjectId =
+          _normalizeValue(subjectId);
+
+      final String wantedSubjectName =
+          _normalizeSubject(subjectName);
+
+      final String wantedSubjectCode =
+          _normalizeValue(subjectCode);
+
+      // ==========================================================
+      // PASS 1
+      // EXACT SUBJECT ID + DEPARTMENT
+      // ==========================================================
+
+      if (wantedSubjectId.isNotEmpty) {
+        for (final doc in teacherSnapshot.docs) {
+          final Map<String, dynamic> data =
+              doc.data();
+
+          final String teacherUid =
+              data["uid"]?.toString().trim() ?? "";
+
+          if (teacherUid.isEmpty) {
+            continue;
+          }
+
+          final String teacherDepartment =
+              _normalizeValue(
+            data["department"]?.toString() ?? "",
+          );
+
+          final String teacherSubjectId =
+              _normalizeValue(
+            data["subjectId"]?.toString() ?? "",
+          );
+
+          if (teacherDepartment ==
+                  wantedDepartment &&
+              teacherSubjectId ==
+                  wantedSubjectId) {
+            debugPrint(
+              "Teacher matched by subjectId: "
+              "${data["name"]}",
+            );
+
+            return data;
+          }
+        }
+      }
+
+      // ==========================================================
+      // PASS 2
+      // EXACT SUBJECT CODE + DEPARTMENT
+      // ==========================================================
+
+      if (wantedSubjectCode.isNotEmpty) {
+        for (final doc in teacherSnapshot.docs) {
+          final Map<String, dynamic> data =
+              doc.data();
+
+          final String teacherUid =
+              data["uid"]?.toString().trim() ?? "";
+
+          if (teacherUid.isEmpty) {
+            continue;
+          }
+
+          final String teacherDepartment =
+              _normalizeValue(
+            data["department"]?.toString() ?? "",
+          );
+
+          final String teacherSubjectCode =
+              _normalizeValue(
+            data["subjectCode"]?.toString() ?? "",
+          );
+
+          if (teacherDepartment ==
+                  wantedDepartment &&
+              teacherSubjectCode ==
+                  wantedSubjectCode) {
+            debugPrint(
+              "Teacher matched by subjectCode: "
+              "${data["name"]}",
+            );
+
+            return data;
+          }
+        }
+      }
+
+      // ==========================================================
+      // PASS 3
+      // SUBJECT NAME + DEPARTMENT
+      //
+      // This is the important match for your current database:
+      //
+      // Dr.Kumar  -> Artificial Intelligence
+      // Mr.Suresh -> Data Structures
+      // ==========================================================
+
+      if (wantedSubjectName.isNotEmpty) {
+        for (final doc in teacherSnapshot.docs) {
+          final Map<String, dynamic> data =
+              doc.data();
+
+          final String teacherUid =
+              data["uid"]?.toString().trim() ?? "";
+
+          if (teacherUid.isEmpty) {
+            continue;
+          }
+
+          final String teacherDepartment =
+              _normalizeValue(
+            data["department"]?.toString() ?? "",
+          );
+
+          final String teacherSubject =
+              _normalizeSubject(
+            data["subject"]?.toString() ?? "",
+          );
+
+          if (teacherDepartment ==
+                  wantedDepartment &&
+              teacherSubject ==
+                  wantedSubjectName) {
+            debugPrint(
+              "Teacher matched by subject name: "
+              "${data["name"]}",
+            );
+
+            return data;
+          }
+        }
+      }
+
+      // ==========================================================
+      // PASS 4
+      // subjectName FIELD + DEPARTMENT
+      // ==========================================================
+
+      if (wantedSubjectName.isNotEmpty) {
+        for (final doc in teacherSnapshot.docs) {
+          final Map<String, dynamic> data =
+              doc.data();
+
+          final String teacherUid =
+              data["uid"]?.toString().trim() ?? "";
+
+          if (teacherUid.isEmpty) {
+            continue;
+          }
+
+          final String teacherDepartment =
+              _normalizeValue(
+            data["department"]?.toString() ?? "",
+          );
+
+          final String teacherSubjectName =
+              _normalizeSubject(
+            data["subjectName"]?.toString() ?? "",
+          );
+
+          if (teacherDepartment ==
+                  wantedDepartment &&
+              teacherSubjectName ==
+                  wantedSubjectName) {
+            debugPrint(
+              "Teacher matched by subjectName: "
+              "${data["name"]}",
+            );
+
+            return data;
+          }
+        }
+      }
+
+      // ==========================================================
+      // NO MATCH
+      //
+      // NEVER FALL BACK TO A RANDOM TEACHER.
+      // ==========================================================
+
+      debugPrint("======================================");
+      debugPrint("SUBJECT TEACHER NOT FOUND");
+      debugPrint("Department: $department");
+      debugPrint("Subject ID: $subjectId");
+      debugPrint("Subject Name: $subjectName");
+      debugPrint("Subject Code: $subjectCode");
+      debugPrint("======================================");
+
+      return null;
+    } catch (e) {
+      debugPrint(
+        "SparkAI Tracker: Error finding subject teacher: $e",
+      );
+
+      return null;
+    }
+  }
+
+  // ============================================================
+  // CHECK REPEATED DOUBT
+  // ============================================================
+
+  static Future<void> _checkForRepeatedDoubt({
+    required String normalizedQuestion,
+    required String originalQuestion,
+    required String currentStudentUid,
+    required String department,
+    required String year,
+    required String section,
+    required String subjectId,
+    required String subjectName,
+    required String subjectCode,
+  }) async {
+    try {
+      // ==========================================================
+      // SUBJECT MUST EXIST
+      // ==========================================================
+
+      if (subjectId.trim().isEmpty &&
+          subjectName.trim().isEmpty &&
+          subjectCode.trim().isEmpty) {
+        debugPrint(
+          "Repeated doubt check skipped because "
+          "subject information is missing.",
+        );
+        return;
+      }
+
+      // ==========================================================
+      // FIND SAME QUESTION + SAME CLASS
+      // ==========================================================
+
+      Query<Map<String, dynamic>> doubtQuery =
+          _firestore
+              .collection("spark_ai_doubts")
+              .where(
+                "normalizedQuestion",
+                isEqualTo: normalizedQuestion,
+              )
+              .where(
+                "department",
+                isEqualTo: department,
+              )
+              .where(
+                "year",
+                isEqualTo: year,
+              )
+              .where(
+                "section",
+                isEqualTo: section,
+              );
+
+      // ==========================================================
+      // SUBJECT FILTER
+      //
+      // Prefer subjectId.
+      // If unavailable, use subjectCode.
+      // If unavailable, use subjectName.
+      // ==========================================================
+
+      if (subjectId.trim().isNotEmpty) {
+        doubtQuery = doubtQuery.where(
+          "subjectId",
+          isEqualTo: subjectId.trim(),
+        );
+      } else if (subjectCode.trim().isNotEmpty) {
+        doubtQuery = doubtQuery.where(
+          "subjectCode",
+          isEqualTo: subjectCode.trim(),
+        );
+      } else if (subjectName.trim().isNotEmpty) {
+        doubtQuery = doubtQuery.where(
+          "subjectName",
+          isEqualTo: subjectName.trim(),
+        );
+      }
+
+      final QuerySnapshot<Map<String, dynamic>>
+          querySnapshot =
+          await doubtQuery.get();
+
+      // ==========================================================
+      // UNIQUE STUDENTS
+      // ==========================================================
+
+      final Set<String> uniqueStudentUids = {};
+
+      for (final document
+          in querySnapshot.docs) {
+        final Map<String, dynamic> data =
+            document.data();
+
+        final String studentUid =
+            data["studentUid"]
+                    ?.toString()
+                    .trim() ??
+                "";
+
+        if (studentUid.isNotEmpty) {
+          uniqueStudentUids.add(studentUid);
+        }
+      }
+
+      final int uniqueStudentCount =
+          uniqueStudentUids.length;
+
+      debugPrint("======================================");
+      debugPrint("REPEATED DOUBT CHECK");
+      debugPrint("Question: $normalizedQuestion");
+      debugPrint("Department: $department");
+      debugPrint("Year: $year");
+      debugPrint("Section: $section");
+      debugPrint("Subject ID: $subjectId");
+      debugPrint("Subject Name: $subjectName");
+      debugPrint("Subject Code: $subjectCode");
+      debugPrint("Unique students: $uniqueStudentCount");
+      debugPrint("Required: $repeatedDoubtThreshold");
+      debugPrint("======================================");
+
+      // ==========================================================
+      // THRESHOLD
+      // ==========================================================
+
+      if (uniqueStudentCount <
+          repeatedDoubtThreshold) {
+        return;
+      }
+
+      // ==========================================================
+      // FIND THE CORRECT SUBJECT TEACHER
+      // ==========================================================
+
+      final Map<String, dynamic>? teacher =
+          await _findSubjectTeacher(
+        department: department,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        subjectCode: subjectCode,
+      );
+
+      if (teacher == null) {
+        debugPrint(
+          "No exact subject teacher found. "
+          "Alert will NOT be created.",
+        );
+        return;
+      }
+
+      // ==========================================================
+      // GET TEACHER UID
+      //
+      // ONLY use the real uid field.
+      //
+      // NEVER use Firestore document ID as teacher UID.
+      // ==========================================================
+
+      final String teacherUid =
+          teacher["uid"]?.toString().trim() ?? "";
+
+      if (teacherUid.isEmpty) {
+        debugPrint(
+          "Teacher record has no UID. "
+          "Alert will NOT be created.",
+        );
+        return;
+      }
+
+      final String teacherName =
+          teacher["name"]
+                      ?.toString()
+                      .trim()
+                      .isNotEmpty ==
+                  true
+              ? teacher["name"]
+                  .toString()
+                  .trim()
+              : "Subject Teacher";
+
+      // ==========================================================
+      // DEBUG
+      // ==========================================================
+
+      debugPrint("======================================");
+      debugPrint("TEACHER-SPECIFIC ALERT");
+      debugPrint("Teacher: $teacherName");
+      debugPrint("Teacher UID: $teacherUid");
+      debugPrint("Subject: $subjectName");
+      debugPrint("Subject Code: $subjectCode");
+      debugPrint("======================================");
+
+      // ==========================================================
+      // CHECK EXISTING ALERT
+      // ==========================================================
+
+      Query<Map<String, dynamic>>
+          existingAlertQuery =
+          _firestore
+              .collection(
+                "spark_ai_doubt_alerts",
+              )
+              .where(
+                "normalizedQuestion",
+                isEqualTo: normalizedQuestion,
+              )
+              .where(
+                "department",
+                isEqualTo: department,
+              )
+              .where(
+                "year",
+                isEqualTo: year,
+              )
+              .where(
+                "section",
+                isEqualTo: section,
+              )
+              .where(
+                "teacherUid",
+                isEqualTo: teacherUid,
+              )
+              .where(
+                "status",
+                isEqualTo: "unread",
+              );
+
+      // ==========================================================
+      // SUBJECT FILTER FOR EXISTING ALERT
+      // ==========================================================
+
+      if (subjectId.trim().isNotEmpty) {
+        existingAlertQuery =
+            existingAlertQuery.where(
+          "subjectId",
+          isEqualTo: subjectId.trim(),
+        );
+      } else if (subjectCode.trim().isNotEmpty) {
+        existingAlertQuery =
+            existingAlertQuery.where(
+          "subjectCode",
+          isEqualTo: subjectCode.trim(),
+        );
+      } else if (subjectName.trim().isNotEmpty) {
+        existingAlertQuery =
+            existingAlertQuery.where(
+          "subjectName",
+          isEqualTo: subjectName.trim(),
+        );
+      }
+
+      final QuerySnapshot<Map<String, dynamic>>
+          existingAlertSnapshot =
+          await existingAlertQuery
+              .limit(1)
+              .get();
+
+      if (existingAlertSnapshot.docs.isNotEmpty) {
+        debugPrint(
+          "Teacher-specific repeated doubt alert "
+          "already exists.",
+        );
+        return;
+      }
+
+      // ==========================================================
+      // SUBJECT DISPLAY NAME
+      // ==========================================================
+
+      final String subjectDisplayName =
+          subjectName.trim().isNotEmpty
+              ? subjectName.trim()
+              : subjectCode.trim().isNotEmpty
+                  ? subjectCode.trim()
+                  : "this subject";
+
+      // ==========================================================
+      // CREATE TEACHER-SPECIFIC ALERT
+      // ==========================================================
+
+      await _firestore
+          .collection(
+            "spark_ai_doubt_alerts",
+          )
+          .add({
+        // Question
+        "question": originalQuestion,
+        "normalizedQuestion": normalizedQuestion,
+
+        // Students
+        "studentCount": uniqueStudentCount,
+        "studentUids":
+            uniqueStudentUids.toList(),
+
+        // Class
+        "department": department,
+        "year": year,
+        "section": section,
+
+        // Subject
+        "subjectId": subjectId,
+        "subjectName": subjectName,
+        "subjectCode": subjectCode,
+
+        // ========================================================
+        // ⭐ CORRECT TEACHER
+        // ========================================================
+
+        "teacherUid": teacherUid,
+        "teacherName": teacherName,
+
+        // Message
+        "message":
+            "Many students are asking about "
+            "\"$originalQuestion\" "
+            "in $subjectDisplayName. "
+            "Consider revisiting this topic in class.",
+
+        // Status
+        "status": "unread",
+
+        // Action
+        "action": "review_topic",
+
+        // Time
+        "createdAt":
+            FieldValue.serverTimestamp(),
+      });
+
+      // ==========================================================
+      // SUCCESS
+      // ==========================================================
+
+      debugPrint("======================================");
+      debugPrint("🚨 REPEATED DOUBT DETECTED");
+      debugPrint("Question: $originalQuestion");
+      debugPrint("Subject: $subjectDisplayName");
+      debugPrint("Students: $uniqueStudentCount");
+      debugPrint(
+        "Class: $department / $year / $section",
+      );
+      debugPrint("Teacher: $teacherName");
+      debugPrint("Teacher UID: $teacherUid");
+      debugPrint(
+        "Teacher-specific alert created successfully.",
+      );
+      debugPrint("======================================");
+    } catch (e) {
+      debugPrint(
+        "Repeated doubt detection error: $e",
+      );
+    }
+  }
+
+  // ============================================================
+  // NORMALIZE QUESTION
+  // ============================================================
+
+  static String _normalizeQuestion(
+    String question,
+  ) {
+    String result =
+        question.toLowerCase();
+
+    result = result.replaceAll(
+      RegExp(r'[^\w\s]'),
+      '',
+    );
+
+    result = result.replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+
+    return result.trim();
+  }
+
+  // ============================================================
+  // NORMALIZE GENERAL VALUE
+  // ============================================================
+
+  static String _normalizeValue(
+    String value,
+  ) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
+  }
+
+  // ============================================================
+  // NORMALIZE SUBJECT
+  //
+  // Makes matching slightly more tolerant:
+  //
+  // "Artificial Intelligence"
+  // "artificial intelligence"
+  // "Artificial   Intelligence"
+  //
+  // are treated as the same.
+  // ============================================================
+
+  static String _normalizeSubject(
+    String value,
+  ) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
+  }
+}
+
+===== PERFORMANCE NAVIGATION =====
+  lib\ai\spark_ai_screen.dart:517:                        color: Colors.redAccent,
+  lib\ai\spark_ai_screen.dart:518:                        onTap: () {
+  lib\ai\spark_ai_screen.dart:519:                          _openScreen(context, const CareerGuidanceScreen());
+  lib\ai\spark_ai_screen.dart:520:                        },
+  lib\ai\spark_ai_screen.dart:521:                      ),
+  lib\ai\spark_ai_screen.dart:522:
+  lib\ai\spark_ai_screen.dart:523:                      _buildStudyTool(
+  lib\ai\spark_ai_screen.dart:524:                        context: context,
+> lib\ai\spark_ai_screen.dart:525:                        title: 'Performance Analysis',
+  lib\ai\spark_ai_screen.dart:526:                        subtitle: 'Understand your learning progress',
+  lib\ai\spark_ai_screen.dart:527:                        icon: Icons.analytics_rounded,
+  lib\ai\spark_ai_screen.dart:528:                        color: Colors.indigoAccent,
+  lib\ai\spark_ai_screen.dart:529:                        onTap: () {
+> lib\ai\spark_ai_screen.dart:530:                          _showComingSoon(context, 'Performance Analysis');
+  lib\ai\spark_ai_screen.dart:531:                        },
+  lib\ai\spark_ai_screen.dart:532:                      ),
+  lib\ai\spark_ai_screen.dart:533:                    ],
+  lib\ai\spark_ai_screen.dart:534:                  ),
+  lib\ai\spark_ai_screen.dart:535:
+  lib\ai\spark_ai_screen.dart:536:                  const SizedBox(height: 26),
+  lib\ai\spark_ai_screen.dart:537:
+  lib\ai\spark_ai_screen.dart:538:                  // ==================================================
+  lib\ai\spark_ai_screen.dart:539:                  // AI LEARNING TIPS
+  lib\ai\spark_ai_screen.dart:540:                  // ==================================================
+  lib\ai\spark_ai_screen.dart:541:                  Container(
+  lib\ai\spark_ai_screen.dart:542:                    width: double.infinity,
+
+

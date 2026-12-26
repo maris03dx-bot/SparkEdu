@@ -1,6 +1,12 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:http/http.dart' as http;
 
 import '../student/student_navigation.dart';
 import '../subject_teacher/subject_teacher_dashboard.dart';
@@ -45,44 +51,99 @@ class _LoginScreenState extends State<LoginScreen> {
   ];
 
   // ============================================================
-  // GET STUDENT EMAIL USING REGISTER NUMBER
+  // PRIVATE STUDENT REGISTER NUMBER LOGIN
   // ============================================================
 
-  Future<String?> getStudentEmailByRegisterNo(String registerNo) async {
-    final String cleanedRegisterNo = registerNo.trim();
+  // Keep disabled until the hosted test, Firestore rules and pilot
+  // configuration have been verified. Enable using --dart-define.
+  static const bool registerLoginEnabled = bool.fromEnvironment(
+    'SPARKEDU_REGISTER_LOGIN_ENABLED',
+    defaultValue: false,
+  );
 
-    if (cleanedRegisterNo.isEmpty) {
-      return null;
+  static final Uri studentLoginEndpoint = Uri.parse(
+    'https://sparkedu-academic-auth.netlify.app/api/student-login',
+  );
+
+  Future<String> resolveStudentLoginEmail(
+    String registerNo,
+    String password,
+  ) async {
+    if (!registerLoginEnabled) {
+      throw Exception(
+        'Register Number login is not enabled yet. Please use your email.',
+      );
+    }
+    if (Firebase.app().options.projectId != 'sparkedu-4c3e9') {
+      throw Exception('Academic authentication is unavailable.');
+    }
+    if (!RegExp(r'^\d{1,32}$').hasMatch(registerNo)) {
+      throw Exception('Please enter a valid Register Number.');
     }
 
-    final DocumentSnapshot<Map<String, dynamic>> document =
-        await FirebaseFirestore.instance
-            .collection("login_identifiers")
-            .doc(cleanedRegisterNo)
-            .get();
-
-    if (!document.exists) {
-      return null;
+    // App Check must already be initialized by the Academic app.
+    String? token;
+    try {
+      token = await FirebaseAppCheck.instance.getToken().timeout(
+        const Duration(seconds: 30),
+      );
+    } catch (_) {
+      throw Exception('Unable to verify the app. Please try again.');
+    }
+    if (token == null || token.isEmpty) {
+      throw Exception('Unable to verify the app. Please try again.');
     }
 
-    final Map<String, dynamic>? data = document.data();
-
-    if (data == null) {
-      return null;
+    // Do not log the register number, password, token or resolved email.
+    final client = http.Client();
+    late http.Response response;
+    try {
+      final request = http.Request('POST', studentLoginEndpoint)
+        ..followRedirects = false
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          'X-Firebase-AppCheck': token,
+        })
+        ..body = jsonEncode({'registerNo': registerNo, 'password': password});
+      final streamed = await client
+          .send(request)
+          .timeout(const Duration(seconds: 30));
+      response = await http.Response.fromStream(
+        streamed,
+      ).timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw Exception('Login request timed out. Please try again.');
+    } catch (_) {
+      throw Exception('Unable to connect to Student login. Please try again.');
+    } finally {
+      client.close();
     }
 
-    final String role = (data["role"] ?? "").toString().trim();
-
-    if (role != "Student") {
-      return null;
+    if (response.statusCode == 429) {
+      throw Exception('Too many login attempts. Please try again later.');
+    }
+    if (response.statusCode == 401) {
+      throw Exception('Invalid Register Number or password.');
+    }
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Register Number login is temporarily unavailable. Please use your email.',
+      );
     }
 
-    final String email = (data["email"] ?? "").toString().trim();
-
-    if (email.isEmpty) {
-      return null;
+    dynamic body;
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      throw Exception('Invalid login service response.');
     }
-
+    if (body is! Map<String, dynamic> || body['success'] != true) {
+      throw Exception('Invalid login service response.');
+    }
+    final email = body['email'];
+    if (email is! String || !email.contains('@') || email.trim() != email) {
+      throw Exception('Invalid login service response.');
+    }
     return email;
   }
 
@@ -146,13 +207,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> sendPasswordReset() async {
     final String loginValue = emailController.text.trim();
 
-    if (loginValue.isEmpty) {
+    if (loginValue.isEmpty || !loginValue.contains('@')) {
       showMessage(
-        selectedRole == "Student"
-            ? "Please enter your email or register number first."
-            : "Please enter your email first.",
+        "Please enter your registered email address to reset your password.",
       );
-
       return;
     }
 
@@ -161,29 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      String resetEmail = loginValue;
-
-      // ========================================================
-      // STUDENT
-      // ========================================================
-
-      if (selectedRole == "Student") {
-        final bool looksLikeEmail = loginValue.contains("@");
-
-        if (!looksLikeEmail) {
-          final String? studentEmail = await getStudentEmailByRegisterNo(
-            loginValue,
-          );
-
-          if (studentEmail == null) {
-            throw Exception(
-              "No student account found with register number $loginValue.",
-            );
-          }
-
-          resetEmail = studentEmail;
-        }
-      }
+      final String resetEmail = loginValue;
 
       // ========================================================
       // FIREBASE PASSWORD RESET
@@ -198,7 +234,9 @@ class _LoginScreenState extends State<LoginScreen> {
         SnackBar(
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 5),
-          content: Text("Password reset email sent to $resetEmail."),
+          content: const Text(
+            "If an account exists, a password reset email will be sent.",
+          ),
         ),
       );
     }
@@ -210,7 +248,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
       switch (e.code) {
         case "user-not-found":
-          message = "No account was found with this email.";
+          message =
+              "If an account exists, a password reset email will be sent.";
           break;
 
         case "invalid-email":
@@ -273,12 +312,9 @@ class _LoginScreenState extends State<LoginScreen> {
               Expanded(child: Text("Forgot Password?")),
             ],
           ),
-          content: Text(
-            selectedRole == "Student"
-                ? "Enter your Email or Register Number. "
-                      "SparkEdu will send a password reset link to your registered email."
-                : "Enter your registered email address. "
-                      "SparkEdu will send a password reset link.",
+          content: const Text(
+            "Enter your registered email address in the login field first. "
+            "SparkEdu will send a password reset link if an account exists.",
           ),
           actions: [
             TextButton(
@@ -364,17 +400,7 @@ class _LoginScreenState extends State<LoginScreen> {
         final bool looksLikeEmail = loginValue.contains("@");
 
         if (!looksLikeEmail) {
-          final String? studentEmail = await getStudentEmailByRegisterNo(
-            loginValue,
-          );
-
-          if (studentEmail == null) {
-            throw Exception(
-              "No student account found with register number $loginValue.",
-            );
-          }
-
-          loginEmail = studentEmail;
+          loginEmail = await resolveStudentLoginEmail(loginValue, password);
         }
       }
 
@@ -672,6 +698,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 TextField(
                   controller: emailController,
+                  enabled: !isLoading && !isResettingPassword,
                   keyboardType: isStudent
                       ? TextInputType.text
                       : TextInputType.emailAddress,
@@ -707,6 +734,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 // ==================================================
                 TextField(
                   controller: passwordController,
+                  enabled: !isLoading && !isResettingPassword,
                   obscureText: obscurePassword,
                   decoration: InputDecoration(
                     labelText: "Password",

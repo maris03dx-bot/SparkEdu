@@ -1,0 +1,158 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:http/http.dart' as http;
+
+import 'firebase_options.dart';
+
+const siteKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
+
+const apiUrl =
+    'http://localhost:8888/api/student-login';
+    
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  runApp(
+    const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: OnlineAuthTest(),
+    ),
+  );
+}
+
+class OnlineAuthTest extends StatefulWidget {
+  const OnlineAuthTest({super.key});
+
+  @override
+  State<OnlineAuthTest> createState() => _OnlineAuthTestState();
+}
+
+class _OnlineAuthTestState extends State<OnlineAuthTest> {
+  bool running = false;
+  String status = 'Ready to test.';
+  bool initialized = false;
+
+  void log(String message) {
+    debugPrint(message);
+
+    if (mounted) {
+      setState(() {
+        status += '\n$message';
+      });
+    }
+  }
+
+  Future<void> runTest() async {
+    setState(() {
+      running = true;
+      status = 'Starting online authentication test...';
+    });
+
+    try {
+      if (siteKey.isEmpty) {
+        throw Exception('Missing reCAPTCHA site key.');
+      }
+
+      if (!initialized) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+
+        if (Firebase.app().options.projectId != 'sparkedu-4c3e9') {
+          throw Exception('Incorrect Firebase project.');
+        }
+
+        log('PASS: Academic Firebase initialized');
+
+        await FirebaseAppCheck.instance.activate(
+          providerWeb: ReCaptchaEnterpriseProvider(siteKey),
+        );
+
+        initialized = true;
+      }
+
+      log('Requesting App Check token...');
+
+      final token = await FirebaseAppCheck.instance
+          .getToken(true)
+          .timeout(const Duration(seconds: 30));
+
+      if (token == null || token.isEmpty) {
+        throw Exception('No App Check token received.');
+      }
+
+      log('PASS: App Check token received');
+
+      final response = await http
+          .post(
+            Uri.parse(apiUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Firebase-AppCheck': token,
+            },
+            body: jsonEncode({
+              'registerNo': '90000000001',
+              'password': 'DummyTestOnly123',
+            }),
+          )
+          .timeout(const Duration(seconds: 30));
+
+      log('HTTP STATUS: ${response.statusCode}');
+      log('RESPONSE: ${response.body}');
+
+      final body = jsonDecode(response.body);
+
+      if (response.statusCode == 503 &&
+          body['message'] == 'Login service not configured.') {
+        log('PASS: Valid App Check token accepted');
+        log('PASS: Login configuration safely disabled');
+        log('ALL TESTS PASSED');
+      } else {
+        log('TEST FAILED: Unexpected API response');
+      }
+    } catch (error) {
+      log('TEST ERROR: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          running = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F5FA),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 550),
+            child: Column(
+              children: [
+                const Icon(Icons.security, size: 80, color: Color(0xFF6B4FD3)),
+                const SizedBox(height: 16),
+                const Text(
+                  'SparkEdu',
+                  style: TextStyle(fontSize: 36, fontWeight: FontWeight.bold),
+                ),
+                const Text('ONLINE AUTHENTICATION TEST'),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: running ? null : runTest,
+                  child: Text(running ? 'TESTING...' : 'RUN TEST'),
+                ),
+                const SizedBox(height: 24),
+                SelectableText(status),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

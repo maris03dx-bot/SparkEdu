@@ -1,14 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/spark_ai_service.dart';
 
 class QuestionPaperGeneratorScreen extends StatefulWidget {
-  const QuestionPaperGeneratorScreen({
-    super.key,
-  });
+  const QuestionPaperGeneratorScreen({super.key});
 
   @override
   State<QuestionPaperGeneratorScreen> createState() =>
@@ -19,12 +17,7 @@ class QuestionPaperGeneratorScreen extends StatefulWidget {
 // QUESTION TYPE
 // ============================================================
 
-enum QuestionType {
-  mcq,
-  shortAnswer,
-  longAnswer,
-  essay,
-}
+enum QuestionType { mcq, shortAnswer, longAnswer, essay }
 
 // ============================================================
 // SUB QUESTION MODEL
@@ -34,10 +27,7 @@ class SubQuestionConfig {
   String label;
   int marks;
 
-  SubQuestionConfig({
-    required this.label,
-    required this.marks,
-  });
+  SubQuestionConfig({required this.label, required this.marks});
 }
 
 // ============================================================
@@ -68,10 +58,8 @@ class SectionConfig {
   String name;
   List<QuestionConfig> questions;
 
-  SectionConfig({
-    required this.name,
-    List<QuestionConfig>? questions,
-  }) : questions = questions ?? [];
+  SectionConfig({required this.name, List<QuestionConfig>? questions})
+    : questions = questions ?? [];
 }
 
 // ============================================================
@@ -80,19 +68,15 @@ class SectionConfig {
 
 class _QuestionPaperGeneratorScreenState
     extends State<QuestionPaperGeneratorScreen> {
-  final TextEditingController subjectController =
-      TextEditingController();
+  final TextEditingController subjectController = TextEditingController();
 
-  final TextEditingController topicController =
-      TextEditingController();
+  final TextEditingController topicController = TextEditingController();
 
-  final TextEditingController durationController =
-      TextEditingController(
+  final TextEditingController durationController = TextEditingController(
     text: '3 Hours',
   );
 
-  final TextEditingController instructionsController =
-      TextEditingController();
+  final TextEditingController instructionsController = TextEditingController();
 
   String selectedYear = 'I Year';
 
@@ -112,11 +96,7 @@ class _QuestionPaperGeneratorScreenState
       SectionConfig(
         name: 'Section A',
         questions: [
-          QuestionConfig(
-            number: 1,
-            marks: 2,
-            type: QuestionType.shortAnswer,
-          ),
+          QuestionConfig(number: 1, marks: 2, type: QuestionType.shortAnswer),
         ],
       ),
     );
@@ -144,9 +124,7 @@ class _QuestionPaperGeneratorScreenState
   // QUESTION TYPE TEXT
   // ==========================================================
 
-  String questionTypeText(
-    QuestionType type,
-  ) {
+  String questionTypeText(QuestionType type) {
     switch (type) {
       case QuestionType.mcq:
         return 'MCQ';
@@ -166,9 +144,7 @@ class _QuestionPaperGeneratorScreenState
   // SECTION TOTAL
   // ==========================================================
 
-  int sectionTotal(
-    SectionConfig section,
-  ) {
+  int sectionTotal(SectionConfig section) {
     int total = 0;
 
     for (final question in section.questions) {
@@ -210,16 +186,10 @@ class _QuestionPaperGeneratorScreenState
   // DELETE SECTION
   // ==========================================================
 
-  void deleteSection(
-    int sectionIndex,
-  ) {
+  void deleteSection(int sectionIndex) {
     if (sections.length == 1) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'At least one section is required.',
-          ),
-        ),
+        const SnackBar(content: Text('At least one section is required.')),
       );
 
       return;
@@ -235,16 +205,13 @@ class _QuestionPaperGeneratorScreenState
   // ADD QUESTION
   // ==========================================================
 
-  void addQuestion(
-    int sectionIndex,
-  ) {
+  void addQuestion(int sectionIndex) {
     final section = sections[sectionIndex];
 
     int nextNumber = 1;
 
     if (section.questions.isNotEmpty) {
-      nextNumber =
-          section.questions.last.number + 1;
+      nextNumber = section.questions.last.number + 1;
     }
 
     setState(() {
@@ -264,18 +231,13 @@ class _QuestionPaperGeneratorScreenState
   // DELETE QUESTION
   // ==========================================================
 
-  void deleteQuestion(
-    int sectionIndex,
-    int questionIndex,
-  ) {
+  void deleteQuestion(int sectionIndex, int questionIndex) {
     final section = sections[sectionIndex];
 
     if (section.questions.length == 1) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Keep at least one question in this section.',
-          ),
+          content: Text('Keep at least one question in this section.'),
         ),
       );
 
@@ -292,15 +254,10 @@ class _QuestionPaperGeneratorScreenState
   // ADD SUB QUESTION
   // ==========================================================
 
-  void addSubQuestion(
-    int sectionIndex,
-    int questionIndex,
-  ) {
-    final question =
-        sections[sectionIndex].questions[questionIndex];
+  void addSubQuestion(int sectionIndex, int questionIndex) {
+    final question = sections[sectionIndex].questions[questionIndex];
 
-    final int subNumber =
-        question.subQuestions.length + 1;
+    final int subNumber = question.subQuestions.length + 1;
 
     setState(() {
       question.subQuestions.add(
@@ -323,13 +280,10 @@ class _QuestionPaperGeneratorScreenState
     int questionIndex,
     int subQuestionIndex,
   ) {
-    final question =
-        sections[sectionIndex].questions[questionIndex];
+    final question = sections[sectionIndex].questions[questionIndex];
 
     setState(() {
-      question.subQuestions.removeAt(
-        subQuestionIndex,
-      );
+      question.subQuestions.removeAt(subQuestionIndex);
     });
   }
 
@@ -344,27 +298,19 @@ class _QuestionPaperGeneratorScreenState
       for (final question in section.questions) {
         question.number = number;
 
-        for (
-          int i = 0;
-          i < question.subQuestions.length;
-          i++
-        ) {
+        for (int i = 0; i < question.subQuestions.length; i++) {
           final sub = question.subQuestions[i];
 
           if (question.hasChoice) {
             if (i == 0) {
-              sub.label =
-                  '${question.number}(b)-I';
+              sub.label = '${question.number}(b)-I';
             } else if (i == 1) {
-              sub.label =
-                  '${question.number}(b)-II';
+              sub.label = '${question.number}(b)-II';
             } else {
-              sub.label =
-                  '${question.number}(b)-${i + 1}';
+              sub.label = '${question.number}(b)-${i + 1}';
             }
           } else {
-            sub.label =
-                '${question.number}(a)-${i + 1}';
+            sub.label = '${question.number}(a)-${i + 1}';
           }
         }
 
@@ -381,52 +327,41 @@ class _QuestionPaperGeneratorScreenState
     FocusScope.of(context).unfocus();
 
     if (subjectController.text.trim().isEmpty) {
-      showError(
-        'Please enter the subject.',
-      );
+      showError('Please enter the subject.');
 
       return;
     }
 
     if (topicController.text.trim().isEmpty) {
-      showError(
-        'Please enter the topic or units.',
-      );
+      showError('Please enter the topic or units.');
 
       return;
     }
 
     if (sections.isEmpty) {
-      showError(
-        'Please add at least one section.',
-      );
+      showError('Please add at least one section.');
 
       return;
     }
 
     for (final section in sections) {
       if (section.questions.isEmpty) {
-        showError(
-          '${section.name} does not contain any questions.',
-        );
+        showError('${section.name} does not contain any questions.');
 
         return;
       }
 
       for (final question in section.questions) {
         if (question.marks <= 0) {
-          showError(
-            'Every question must have valid marks.',
-          );
+          showError('Every question must have valid marks.');
 
           return;
         }
 
         if (question.subQuestions.isNotEmpty) {
-          final int subTotal =
-              question.subQuestions.fold(
+          final int subTotal = question.subQuestions.fold(
             0,
-            (sum, item) => sum + item.marks,
+            (total, item) => total + item.marks,
           );
 
           if (subTotal != question.marks) {
@@ -442,10 +377,10 @@ class _QuestionPaperGeneratorScreenState
 
     renumberQuestions();
 
-    final String structure =
-        buildPaperStructure();
+    final String structure = buildPaperStructure();
 
-    final String prompt = """
+    final String prompt =
+        """
 Create a complete college-level question paper.
 
 IMPORTANT:
@@ -578,8 +513,7 @@ Follow the supplied structure exactly.
     });
 
     try {
-      final String answer =
-          await SparkAIService.askAI(
+      final String answer = await SparkAIService.generateAcademicContent(
         prompt: prompt,
       );
 
@@ -595,9 +529,7 @@ Follow the supplied structure exactly.
       });
 
       // Save automatically after successful generation.
-      await saveQuestionPaperToHistory(
-        paper,
-      );
+      await saveQuestionPaperToHistory(paper);
     } on SparkAIException catch (e) {
       if (!mounted) {
         return;
@@ -607,9 +539,7 @@ Follow the supplied structure exactly.
         isGenerating = false;
       });
 
-      showError(
-        e.message,
-      );
+      showError(e.message);
     } catch (e) {
       if (!mounted) {
         return;
@@ -619,9 +549,7 @@ Follow the supplied structure exactly.
         isGenerating = false;
       });
 
-      showError(
-        'Could not generate the question paper. Please try again.',
-      );
+      showError('Could not generate the question paper. Please try again.');
     }
   }
 
@@ -629,9 +557,7 @@ Follow the supplied structure exactly.
   // SAVE QUESTION PAPER HISTORY
   // ==========================================================
 
-  Future<void> saveQuestionPaperToHistory(
-    String paper,
-  ) async {
+  Future<void> saveQuestionPaperToHistory(String paper) async {
     final user = currentUser;
 
     if (user == null) {
@@ -660,9 +586,7 @@ Follow the supplied structure exactly.
       });
     } catch (e) {
       if (mounted) {
-        showError(
-          'Question paper generated, but history could not be saved.',
-        );
+        showError('Question paper generated, but history could not be saved.');
       }
     }
   }
@@ -672,41 +596,25 @@ Follow the supplied structure exactly.
   // ==========================================================
 
   String buildPaperStructure() {
-    final StringBuffer buffer =
-        StringBuffer();
+    final StringBuffer buffer = StringBuffer();
 
-    for (
-      int sectionIndex = 0;
-      sectionIndex < sections.length;
-      sectionIndex++
-    ) {
-      final section =
-          sections[sectionIndex];
+    for (int sectionIndex = 0; sectionIndex < sections.length; sectionIndex++) {
+      final section = sections[sectionIndex];
 
-      buffer.writeln(
-        '${section.name}:',
-      );
+      buffer.writeln('${section.name}:');
 
       for (
         int questionIndex = 0;
-        questionIndex <
-            section.questions.length;
+        questionIndex < section.questions.length;
         questionIndex++
       ) {
-        final question =
-            section.questions[questionIndex];
+        final question = section.questions[questionIndex];
 
-        buffer.writeln(
-          'Question ${question.number}: ${question.marks} marks',
-        );
+        buffer.writeln('Question ${question.number}: ${question.marks} marks');
 
-        buffer.writeln(
-          'Type: ${questionTypeText(question.type)}',
-        );
+        buffer.writeln('Type: ${questionTypeText(question.type)}');
 
-        buffer.writeln(
-          'Internal choice: ${question.hasChoice ? "Yes" : "No"}',
-        );
+        buffer.writeln('Internal choice: ${question.hasChoice ? "Yes" : "No"}');
 
         if (question.hasChoice) {
           buffer.writeln(
@@ -715,16 +623,10 @@ Follow the supplied structure exactly.
         }
 
         if (question.subQuestions.isNotEmpty) {
-          buffer.writeln(
-            'Sub-questions:',
-          );
+          buffer.writeln('Sub-questions:');
 
-          for (
-            final sub in question.subQuestions
-          ) {
-            buffer.writeln(
-              '  ${sub.label}: ${sub.marks} marks',
-            );
+          for (final sub in question.subQuestions) {
+            buffer.writeln('  ${sub.label}: ${sub.marks} marks');
           }
         }
 
@@ -741,14 +643,9 @@ Follow the supplied structure exactly.
   // ERROR
   // ==========================================================
 
-  void showError(
-    String message,
-  ) {
+  void showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -760,8 +657,7 @@ Follow the supplied structure exactly.
     setState(() {
       subjectController.clear();
       topicController.clear();
-      durationController.text =
-          '3 Hours';
+      durationController.text = '3 Hours';
       instructionsController.clear();
 
       selectedYear = 'I Year';
@@ -775,11 +671,7 @@ Follow the supplied structure exactly.
         SectionConfig(
           name: 'Section A',
           questions: [
-            QuestionConfig(
-              number: 1,
-              marks: 2,
-              type: QuestionType.shortAnswer,
-            ),
+            QuestionConfig(number: 1, marks: 2, type: QuestionType.shortAnswer),
           ],
         ),
       );
@@ -790,14 +682,8 @@ Follow the supplied structure exactly.
   // COPY PAPER
   // ==========================================================
 
-  Future<void> copyPaper(
-    String paper,
-  ) async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: paper,
-      ),
-    );
+  Future<void> copyPaper(String paper) async {
+    await Clipboard.setData(ClipboardData(text: paper));
 
     if (!mounted) {
       return;
@@ -805,9 +691,7 @@ Follow the supplied structure exactly.
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'Question paper copied to clipboard.',
-        ),
+        content: Text('Question paper copied to clipboard.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -821,134 +705,87 @@ Follow the supplied structure exactly.
     required int sectionIndex,
     required int questionIndex,
   }) {
-    final section =
-        sections[sectionIndex];
+    final section = sections[sectionIndex];
 
-    final question =
-        section.questions[questionIndex];
+    final question = section.questions[questionIndex];
 
     return Container(
-      margin: const EdgeInsets.only(
-        bottom: 14,
-      ),
-      padding: const EdgeInsets.all(
-        14,
-      ),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius:
-            BorderRadius.circular(14),
-        border: Border.all(
-          color: Colors.grey.shade200,
-        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor:
-                    Colors.deepPurple.shade50,
+                backgroundColor: Colors.deepPurple.shade50,
                 child: Text(
                   '${question.number}',
                   style: TextStyle(
-                    color:
-                        Colors.deepPurple.shade700,
-                    fontWeight:
-                        FontWeight.bold,
+                    color: Colors.deepPurple.shade700,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              const SizedBox(
-                width: 10,
-              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Question ${question.number}',
                   style: const TextStyle(
                     fontSize: 16,
-                    fontWeight:
-                        FontWeight.bold,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
               IconButton(
-                tooltip:
-                    'Delete question',
+                tooltip: 'Delete question',
                 onPressed: () {
-                  deleteQuestion(
-                    sectionIndex,
-                    questionIndex,
-                  );
+                  deleteQuestion(sectionIndex, questionIndex);
                 },
-                icon: const Icon(
-                  Icons.delete_outline,
-                  color: Colors.red,
-                ),
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
               ),
             ],
           ),
 
-          const SizedBox(
-            height: 12,
-          ),
+          const SizedBox(height: 12),
 
           TextFormField(
-            initialValue:
-                question.marks.toString(),
-            keyboardType:
-                TextInputType.number,
-            decoration:
-                const InputDecoration(
-              labelText:
-                  'Marks for this question',
-              prefixIcon:
-                  Icon(Icons.grade_outlined),
-              border:
-                  OutlineInputBorder(),
+            initialValue: question.marks.toString(),
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Marks for this question',
+              prefixIcon: Icon(Icons.grade_outlined),
+              border: OutlineInputBorder(),
             ),
             onChanged: (value) {
-              final int? marks =
-                  int.tryParse(value);
+              final int? marks = int.tryParse(value);
 
-              if (marks != null &&
-                  marks > 0) {
+              if (marks != null && marks > 0) {
                 question.marks = marks;
               }
             },
           ),
 
-          const SizedBox(
-            height: 12,
-          ),
+          const SizedBox(height: 12),
 
-          DropdownButtonFormField<
-              QuestionType>(
-            initialValue:
-                question.type,
-            decoration:
-                const InputDecoration(
-              labelText:
-                  'Question type',
-              prefixIcon:
-                  Icon(Icons.quiz_outlined),
-              border:
-                  OutlineInputBorder(),
+          DropdownButtonFormField<QuestionType>(
+            initialValue: question.type,
+            decoration: const InputDecoration(
+              labelText: 'Question type',
+              prefixIcon: Icon(Icons.quiz_outlined),
+              border: OutlineInputBorder(),
             ),
             items: QuestionType.values
                 .map(
-                  (type) =>
-                      DropdownMenuItem<
-                          QuestionType>(
+                  (type) => DropdownMenuItem<QuestionType>(
                     value: type,
-                    child: Text(
-                      questionTypeText(
-                        type,
-                      ),
-                    ),
+                    child: Text(questionTypeText(type)),
                   ),
                 )
                 .toList(),
@@ -963,167 +800,103 @@ Follow the supplied structure exactly.
             },
           ),
 
-          const SizedBox(
-            height: 4,
-          ),
+          const SizedBox(height: 4),
 
           SwitchListTile(
-            contentPadding:
-                EdgeInsets.zero,
+            contentPadding: EdgeInsets.zero,
             title: const Text(
               'Internal Choice',
-              style: TextStyle(
-                fontWeight:
-                    FontWeight.w600,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               question.hasChoice
                   ? '${question.number}(a) OR ${question.number}(b)'
                   : 'No internal choice',
             ),
-            value:
-                question.hasChoice,
+            value: question.hasChoice,
             onChanged: (value) {
               setState(() {
-                question.hasChoice =
-                    value;
+                question.hasChoice = value;
 
                 if (!value) {
-                  question.subQuestions
-                      .clear();
+                  question.subQuestions.clear();
                 }
               });
             },
           ),
 
-          if (question.subQuestions
-              .isNotEmpty) ...[
-            const Divider(
-              height: 24,
-            ),
+          if (question.subQuestions.isNotEmpty) ...[
+            const Divider(height: 24),
             const Text(
               'Sub-Questions',
-              style: TextStyle(
-                fontWeight:
-                    FontWeight.bold,
-                fontSize: 15,
-              ),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
-            const SizedBox(
-              height: 8,
-            ),
-            ...List.generate(
-              question.subQuestions.length,
-              (subIndex) {
-                final sub =
-                    question.subQuestions[
-                        subIndex];
+            const SizedBox(height: 8),
+            ...List.generate(question.subQuestions.length, (subIndex) {
+              final sub = question.subQuestions[subIndex];
 
-                return Padding(
-                  padding:
-                      const EdgeInsets.only(
-                    bottom: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child:
-                            TextFormField(
-                          initialValue:
-                              sub.label,
-                          decoration:
-                              const InputDecoration(
-                            labelText:
-                                'Label',
-                            border:
-                                OutlineInputBorder(),
-                          ),
-                          onChanged:
-                              (value) {
-                            sub.label =
-                                value;
-                          },
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        initialValue: sub.label,
+                        decoration: const InputDecoration(
+                          labelText: 'Label',
+                          border: OutlineInputBorder(),
                         ),
-                      ),
-                      const SizedBox(
-                        width: 8,
-                      ),
-                      Expanded(
-                        child:
-                            TextFormField(
-                          initialValue:
-                              sub.marks
-                                  .toString(),
-                          keyboardType:
-                              TextInputType
-                                  .number,
-                          decoration:
-                              const InputDecoration(
-                            labelText:
-                                'Marks',
-                            border:
-                                OutlineInputBorder(),
-                          ),
-                          onChanged:
-                              (value) {
-                            final int?
-                                marks =
-                                int.tryParse(
-                              value,
-                            );
-
-                            if (marks !=
-                                    null &&
-                                marks >
-                                    0) {
-                              sub.marks =
-                                  marks;
-                            }
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          deleteSubQuestion(
-                            sectionIndex,
-                            questionIndex,
-                            subIndex,
-                          );
+                        onChanged: (value) {
+                          sub.label = value;
                         },
-                        icon:
-                            const Icon(
-                          Icons
-                              .remove_circle_outline,
-                          color:
-                              Colors.red,
-                        ),
                       ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: sub.marks.toString(),
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Marks',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (value) {
+                          final int? marks = int.tryParse(value);
+
+                          if (marks != null && marks > 0) {
+                            sub.marks = marks;
+                          }
+                        },
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        deleteSubQuestion(
+                          sectionIndex,
+                          questionIndex,
+                          subIndex,
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.remove_circle_outline,
+                        color: Colors.red,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
           ],
 
           if (question.hasChoice) ...[
-            const SizedBox(
-              height: 4,
-            ),
+            const SizedBox(height: 4),
             OutlinedButton.icon(
               onPressed: () {
-                addSubQuestion(
-                  sectionIndex,
-                  questionIndex,
-                );
+                addSubQuestion(sectionIndex, questionIndex);
               },
-              icon: const Icon(
-                Icons.add,
-              ),
-              label: const Text(
-                'Add Sub-Question',
-              ),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Sub-Question'),
             ),
           ],
         ],
@@ -1135,28 +908,17 @@ Follow the supplied structure exactly.
   // SECTION CARD
   // ==========================================================
 
-  Widget buildSectionCard(
-    int sectionIndex,
-  ) {
-    final section =
-        sections[sectionIndex];
+  Widget buildSectionCard(int sectionIndex) {
+    final section = sections[sectionIndex];
 
     return Card(
       elevation: 2,
-      margin: const EdgeInsets.only(
-        bottom: 18,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.circular(18),
-      ),
+      margin: const EdgeInsets.only(bottom: 18),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Padding(
-        padding: const EdgeInsets.all(
-          16,
-        ),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
@@ -1164,118 +926,73 @@ Follow the supplied structure exactly.
                   Icons.view_agenda_outlined,
                   color: Colors.deepPurple,
                 ),
-                const SizedBox(
-                  width: 8,
-                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: TextFormField(
-                    initialValue:
-                        section.name,
-                    style:
-                        const TextStyle(
-                      fontWeight:
-                          FontWeight.bold,
+                    initialValue: section.name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
                       fontSize: 17,
                     ),
-                    decoration:
-                        const InputDecoration(
-                      labelText:
-                          'Section Name',
-                      border:
-                          OutlineInputBorder(),
+                    decoration: const InputDecoration(
+                      labelText: 'Section Name',
+                      border: OutlineInputBorder(),
                     ),
-                    onChanged:
-                        (value) {
-                      section.name =
-                          value.trim().isEmpty
-                              ? 'Section'
-                              : value;
+                    onChanged: (value) {
+                      section.name = value.trim().isEmpty ? 'Section' : value;
                     },
                   ),
                 ),
                 IconButton(
-                  tooltip:
-                      'Delete section',
+                  tooltip: 'Delete section',
                   onPressed: () {
-                    deleteSection(
-                      sectionIndex,
-                    );
+                    deleteSection(sectionIndex);
                   },
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    color: Colors.red,
-                  ),
+                  icon: const Icon(Icons.delete_outline, color: Colors.red),
                 ),
               ],
             ),
 
-            const SizedBox(
-              height: 14,
-            ),
+            const SizedBox(height: 14),
 
             Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color:
-                    Colors.deepPurple.shade50,
-                borderRadius:
-                    BorderRadius.circular(10),
+                color: Colors.deepPurple.shade50,
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
                   const Icon(
                     Icons.calculate_outlined,
                     size: 20,
-                    color:
-                        Colors.deepPurple,
+                    color: Colors.deepPurple,
                   ),
-                  const SizedBox(
-                    width: 8,
-                  ),
+                  const SizedBox(width: 8),
                   Text(
                     'Section Total: ${sectionTotal(section)} marks',
-                    style: const TextStyle(
-                      fontWeight:
-                          FontWeight.w600,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(
-              height: 14,
-            ),
+            const SizedBox(height: 14),
 
-            ...List.generate(
-              section.questions.length,
-              (questionIndex) {
-                return buildQuestionCard(
-                  sectionIndex:
-                      sectionIndex,
-                  questionIndex:
-                      questionIndex,
-                );
-              },
-            ),
+            ...List.generate(section.questions.length, (questionIndex) {
+              return buildQuestionCard(
+                sectionIndex: sectionIndex,
+                questionIndex: questionIndex,
+              );
+            }),
 
             OutlinedButton.icon(
               onPressed: () {
-                addQuestion(
-                  sectionIndex,
-                );
+                addQuestion(sectionIndex);
               },
-              icon: const Icon(
-                Icons.add_circle_outline,
-              ),
-              label: const Text(
-                'Add Question',
-              ),
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('Add Question'),
             ),
           ],
         ),
@@ -1294,65 +1011,41 @@ Follow the supplied structure exactly.
 
     return Card(
       elevation: 3,
-      margin: const EdgeInsets.only(
-        top: 22,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.circular(18),
-      ),
+      margin: const EdgeInsets.only(top: 22),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Padding(
-        padding: const EdgeInsets.all(
-          18,
-        ),
+        padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 const Icon(
                   Icons.description_outlined,
-                  color:
-                      Colors.deepPurple,
+                  color: Colors.deepPurple,
                 ),
-                const SizedBox(
-                  width: 8,
-                ),
+                const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
                     'Generated Question Paper',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight:
-                          FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Copy',
                   onPressed: () {
-                    copyPaper(
-                      generatedPaper,
-                    );
+                    copyPaper(generatedPaper);
                   },
-                  icon: const Icon(
-                    Icons.copy_outlined,
-                  ),
+                  icon: const Icon(Icons.copy_outlined),
                 ),
               ],
             ),
 
-            const Divider(
-              height: 24,
-            ),
+            const Divider(height: 24),
 
             SelectableText(
               generatedPaper,
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.55,
-              ),
+              style: const TextStyle(fontSize: 14, height: 1.55),
             ),
           ],
         ),
@@ -1367,10 +1060,7 @@ Follow the supplied structure exactly.
   Future<void> openHistory() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) =>
-            const QuestionPaperHistoryScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const QuestionPaperHistoryScreen()),
     );
   }
 
@@ -1379,109 +1069,61 @@ Follow the supplied structure exactly.
   // ==========================================================
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFFFF9FF),
+      backgroundColor: const Color(0xFFFFF9FF),
       appBar: AppBar(
-        title: const Text(
-          'Question Paper Generator',
-        ),
-        backgroundColor:
-            Colors.deepPurple,
-        foregroundColor:
-            Colors.white,
+        title: const Text('Question Paper Generator'),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
         actions: [
           IconButton(
             tooltip: 'Question Paper Library',
-            onPressed: isGenerating
-                ? null
-                : openHistory,
-            icon: const Icon(
-              Icons.library_books_outlined,
-            ),
+            onPressed: isGenerating ? null : openHistory,
+            icon: const Icon(Icons.library_books_outlined),
           ),
           IconButton(
             tooltip: 'Clear',
-            onPressed: isGenerating
-                ? null
-                : clearAll,
-            icon: const Icon(
-              Icons.refresh,
-            ),
+            onPressed: isGenerating ? null : clearAll,
+            icon: const Icon(Icons.refresh),
           ),
         ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding:
-              const EdgeInsets.fromLTRB(
-            16,
-            18,
-            16,
-            35,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 35),
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.all(
-                  20,
-                ),
-                decoration:
-                    BoxDecoration(
-                  gradient:
-                      const LinearGradient(
-                    colors: [
-                      Color(0xFF6D28D9),
-                      Color(0xFF9333EA),
-                    ],
-                    begin:
-                        Alignment.topLeft,
-                    end: Alignment
-                        .bottomRight,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6D28D9), Color(0xFF9333EA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  borderRadius:
-                      BorderRadius.circular(
-                    18,
-                  ),
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.quiz_rounded,
-                      color:
-                          Colors.white,
-                      size: 38,
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
+                    Icon(Icons.quiz_rounded, color: Colors.white, size: 38),
+                    SizedBox(height: 10),
                     Text(
                       'AI Question Paper Generator',
                       style: TextStyle(
-                        color:
-                            Colors.white,
+                        color: Colors.white,
                         fontSize: 24,
-                        fontWeight:
-                            FontWeight.bold,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(
-                      height: 6,
-                    ),
+                    SizedBox(height: 6),
                     Text(
                       'Design your exact examination pattern and let SparkAI generate the questions.',
                       style: TextStyle(
-                        color:
-                            Colors.white70,
+                        color: Colors.white70,
                         fontSize: 14,
                         height: 1.4,
                       ),
@@ -1490,166 +1132,91 @@ Follow the supplied structure exactly.
                 ),
               ),
 
-              const SizedBox(
-                height: 22,
-              ),
+              const SizedBox(height: 22),
 
               const Text(
                 'Exam Details',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight:
-                      FontWeight.bold,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 12),
+
+              TextField(
+                controller: subjectController,
+                decoration: const InputDecoration(
+                  labelText: 'Subject',
+                  hintText: 'Example: Data Structures',
+                  prefixIcon: Icon(Icons.menu_book_outlined),
+                  border: OutlineInputBorder(),
                 ),
               ),
 
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
 
               TextField(
-                controller:
-                    subjectController,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Subject',
-                  hintText:
-                      'Example: Data Structures',
-                  prefixIcon:
-                      Icon(
-                    Icons
-                        .menu_book_outlined,
-                  ),
-                  border:
-                      OutlineInputBorder(),
-                ),
-              ),
-
-              const SizedBox(
-                height: 12,
-              ),
-
-              TextField(
-                controller:
-                    topicController,
+                controller: topicController,
                 maxLines: 3,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Topic / Units',
-                  hintText:
-                      'Example: Unit 1, Unit 2, Linked Lists, Trees',
-                  prefixIcon:
-                      Icon(
-                    Icons.topic_outlined,
-                  ),
-                  border:
-                      OutlineInputBorder(),
+                decoration: const InputDecoration(
+                  labelText: 'Topic / Units',
+                  hintText: 'Example: Unit 1, Unit 2, Linked Lists, Trees',
+                  prefixIcon: Icon(Icons.topic_outlined),
+                  border: OutlineInputBorder(),
                 ),
               ),
 
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
 
               Row(
                 children: [
                   Expanded(
-                    child:
-                        DropdownButtonFormField<
-                            String>(
-                      initialValue:
-                          selectedYear,
-                      decoration:
-                          const InputDecoration(
-                        labelText:
-                            'Year',
-                        border:
-                            OutlineInputBorder(),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: selectedYear,
+                      decoration: const InputDecoration(
+                        labelText: 'Year',
+                        border: OutlineInputBorder(),
                       ),
-                      items: const [
-                        'I Year',
-                        'II Year',
-                        'III Year',
-                        'IV Year',
-                      ]
+                      items: const ['I Year', 'II Year', 'III Year', 'IV Year']
                           .map(
-                            (
-                              value,
-                            ) =>
-                                DropdownMenuItem<
-                                    String>(
-                              value:
-                                  value,
-                              child:
-                                  Text(
-                                value,
-                              ),
+                            (value) => DropdownMenuItem<String>(
+                              value: value,
+                              child: Text(value),
                             ),
                           )
                           .toList(),
-                      onChanged:
-                          (value) {
-                        if (value ==
-                            null) {
+                      onChanged: (value) {
+                        if (value == null) {
                           return;
                         }
 
                         setState(() {
-                          selectedYear =
-                              value;
+                          selectedYear = value;
                         });
                       },
                     ),
                   ),
-                  const SizedBox(
-                    width: 10,
-                  ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child:
-                        DropdownButtonFormField<
-                            String>(
-                      initialValue:
-                          selectedDifficulty,
-                      decoration:
-                          const InputDecoration(
-                        labelText:
-                            'Difficulty',
-                        border:
-                            OutlineInputBorder(),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: selectedDifficulty,
+                      decoration: const InputDecoration(
+                        labelText: 'Difficulty',
+                        border: OutlineInputBorder(),
                       ),
-                      items: const [
-                        'Easy',
-                        'Medium',
-                        'Hard',
-                        'Mixed',
-                      ]
+                      items: const ['Easy', 'Medium', 'Hard', 'Mixed']
                           .map(
-                            (
-                              value,
-                            ) =>
-                                DropdownMenuItem<
-                                    String>(
-                              value:
-                                  value,
-                              child:
-                                  Text(
-                                value,
-                              ),
+                            (value) => DropdownMenuItem<String>(
+                              value: value,
+                              child: Text(value),
                             ),
                           )
                           .toList(),
-                      onChanged:
-                          (value) {
-                        if (value ==
-                            null) {
+                      onChanged: (value) {
+                        if (value == null) {
                           return;
                         }
 
                         setState(() {
-                          selectedDifficulty =
-                              value;
+                          selectedDifficulty = value;
                         });
                       },
                     ),
@@ -1657,32 +1224,19 @@ Follow the supplied structure exactly.
                 ],
               ),
 
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
 
               TextField(
-                controller:
-                    durationController,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Exam Duration',
-                  hintText:
-                      'Example: 3 Hours',
-                  prefixIcon:
-                      Icon(
-                    Icons
-                        .schedule_outlined,
-                  ),
-                  border:
-                      OutlineInputBorder(),
+                controller: durationController,
+                decoration: const InputDecoration(
+                  labelText: 'Exam Duration',
+                  hintText: 'Example: 3 Hours',
+                  prefixIcon: Icon(Icons.schedule_outlined),
+                  border: OutlineInputBorder(),
                 ),
               ),
 
-              const SizedBox(
-                height: 22,
-              ),
+              const SizedBox(height: 22),
 
               Row(
                 children: [
@@ -1691,162 +1245,98 @@ Follow the supplied structure exactly.
                       'Question Paper Structure',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight:
-                            FontWeight.bold,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets
-                            .symmetric(
+                    padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 7,
                     ),
-                    decoration:
-                        BoxDecoration(
-                      color: Colors
-                          .deepPurple
-                          .shade50,
-                      borderRadius:
-                          BorderRadius
-                              .circular(
-                        20,
-                      ),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurple.shade50,
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       'Total: $totalMarks marks',
-                      style:
-                          const TextStyle(
-                        color: Colors
-                            .deepPurple,
-                        fontWeight:
-                            FontWeight.bold,
+                      style: const TextStyle(
+                        color: Colors.deepPurple,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                 ],
               ),
 
-              const SizedBox(
-                height: 6,
-              ),
+              const SizedBox(height: 6),
 
               const Text(
                 'Configure each section, question, mark and internal choice.',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
-                ),
+                style: TextStyle(color: Colors.grey, fontSize: 13),
               ),
 
-              const SizedBox(
-                height: 14,
-              ),
+              const SizedBox(height: 14),
 
-              ...List.generate(
-                sections.length,
-                (index) {
-                  return buildSectionCard(
-                    index,
-                  );
-                },
-              ),
+              ...List.generate(sections.length, (index) {
+                return buildSectionCard(index);
+              }),
 
               SizedBox(
                 width: double.infinity,
-                child:
-                    OutlinedButton.icon(
-                  onPressed:
-                      addSection,
-                  icon: const Icon(
-                    Icons.add,
-                  ),
-                  label: const Text(
-                    'Add Section',
-                  ),
+                child: OutlinedButton.icon(
+                  onPressed: addSection,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Section'),
                 ),
               ),
 
-              const SizedBox(
-                height: 18,
-              ),
+              const SizedBox(height: 18),
 
               TextField(
-                controller:
-                    instructionsController,
+                controller: instructionsController,
                 maxLines: 4,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Additional Instructions (Optional)',
+                decoration: const InputDecoration(
+                  labelText: 'Additional Instructions (Optional)',
                   hintText:
                       'Example: Follow Bloom\'s taxonomy and cover all units.',
-                  prefixIcon:
-                      Icon(
-                    Icons
-                        .notes_outlined,
-                  ),
-                  border:
-                      OutlineInputBorder(),
-                  alignLabelWithHint:
-                      true,
+                  prefixIcon: Icon(Icons.notes_outlined),
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
                 ),
               ),
 
-              const SizedBox(
-                height: 20,
-              ),
+              const SizedBox(height: 20),
 
               SizedBox(
                 width: double.infinity,
                 height: 54,
-                child:
-                    ElevatedButton.icon(
-                  onPressed:
-                      isGenerating
-                          ? null
-                          : generateQuestionPaper,
+                child: ElevatedButton.icon(
+                  onPressed: isGenerating ? null : generateQuestionPaper,
                   icon: isGenerating
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child:
-                              CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color:
-                                Colors.white,
+                            color: Colors.white,
                           ),
                         )
-                      : const Icon(
-                          Icons
-                              .auto_awesome,
-                        ),
+                      : const Icon(Icons.auto_awesome),
                   label: Text(
                     isGenerating
                         ? 'SparkAI is generating...'
                         : 'Generate Question Paper',
-                    style:
-                        const TextStyle(
+                    style: const TextStyle(
                       fontSize: 16,
-                      fontWeight:
-                          FontWeight.bold,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  style:
-                      ElevatedButton
-                          .styleFrom(
-                    backgroundColor:
-                        Colors.deepPurple,
-                    foregroundColor:
-                        Colors.white,
-                    shape:
-                        RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius
-                              .circular(
-                        14,
-                      ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.deepPurple,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                 ),
@@ -1865,11 +1355,8 @@ Follow the supplied structure exactly.
 // QUESTION PAPER HISTORY SCREEN
 // ============================================================
 
-class QuestionPaperHistoryScreen
-    extends StatefulWidget {
-  const QuestionPaperHistoryScreen({
-    super.key,
-  });
+class QuestionPaperHistoryScreen extends StatefulWidget {
+  const QuestionPaperHistoryScreen({super.key});
 
   @override
   State<QuestionPaperHistoryScreen> createState() =>
@@ -1878,8 +1365,7 @@ class QuestionPaperHistoryScreen
 
 class _QuestionPaperHistoryScreenState
     extends State<QuestionPaperHistoryScreen> {
-  final TextEditingController searchController =
-      TextEditingController();
+  final TextEditingController searchController = TextEditingController();
 
   String searchText = '';
 
@@ -1887,8 +1373,7 @@ class _QuestionPaperHistoryScreenState
     return FirebaseAuth.instance.currentUser;
   }
 
-  CollectionReference<Map<String, dynamic>>?
-      get historyCollection {
+  CollectionReference<Map<String, dynamic>>? get historyCollection {
     final user = currentUser;
 
     if (user == null) {
@@ -1911,9 +1396,7 @@ class _QuestionPaperHistoryScreenState
   // DATE
   // ==========================================================
 
-  DateTime? getDate(
-    Map<String, dynamic> data,
-  ) {
+  DateTime? getDate(Map<String, dynamic> data) {
     final timestamp = data['createdAt'];
 
     if (timestamp is Timestamp) {
@@ -1927,29 +1410,18 @@ class _QuestionPaperHistoryScreenState
   // DATE GROUP
   // ==========================================================
 
-  String dateGroup(
-    DateTime? date,
-  ) {
+  String dateGroup(DateTime? date) {
     if (date == null) {
       return 'Older';
     }
 
     final now = DateTime.now();
 
-    final today = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
+    final today = DateTime(now.year, now.month, now.day);
 
-    final paperDate = DateTime(
-      date.year,
-      date.month,
-      date.day,
-    );
+    final paperDate = DateTime(date.year, date.month, date.day);
 
-    final difference =
-        today.difference(paperDate).inDays;
+    final difference = today.difference(paperDate).inDays;
 
     if (difference == 0) {
       return 'Today';
@@ -1959,8 +1431,7 @@ class _QuestionPaperHistoryScreenState
       return 'Yesterday';
     }
 
-    if (difference >= 2 &&
-        difference <= 7) {
+    if (difference >= 2 && difference <= 7) {
       return 'Previous 7 Days';
     }
 
@@ -1971,26 +1442,20 @@ class _QuestionPaperHistoryScreenState
   // FORMAT DATE
   // ==========================================================
 
-  String formatDate(
-    DateTime? date,
-  ) {
+  String formatDate(DateTime? date) {
     if (date == null) {
       return 'Recently generated';
     }
 
-    final hour =
-        date.hour == 0 ? 12 : date.hour > 12
-            ? date.hour - 12
-            : date.hour;
+    final hour = date.hour == 0
+        ? 12
+        : date.hour > 12
+        ? date.hour - 12
+        : date.hour;
 
-    final minute =
-        date.minute.toString().padLeft(
-              2,
-              '0',
-            );
+    final minute = date.minute.toString().padLeft(2, '0');
 
-    final period =
-        date.hour >= 12 ? 'PM' : 'AM';
+    final period = date.hour >= 12 ? 'PM' : 'AM';
 
     return '${date.day}/${date.month}/${date.year} • $hour:$minute $period';
   }
@@ -1999,27 +1464,20 @@ class _QuestionPaperHistoryScreenState
   // SEARCH
   // ==========================================================
 
-  bool matchesSearch(
-    Map<String, dynamic> data,
-  ) {
+  bool matchesSearch(Map<String, dynamic> data) {
     if (searchText.trim().isEmpty) {
       return true;
     }
 
-    final query =
-        searchText.trim().toLowerCase();
+    final query = searchText.trim().toLowerCase();
 
-    final subject =
-        '${data['subject'] ?? ''}'.toLowerCase();
+    final subject = '${data['subject'] ?? ''}'.toLowerCase();
 
-    final topic =
-        '${data['topic'] ?? ''}'.toLowerCase();
+    final topic = '${data['topic'] ?? ''}'.toLowerCase();
 
-    final year =
-        '${data['year'] ?? ''}'.toLowerCase();
+    final year = '${data['year'] ?? ''}'.toLowerCase();
 
-    final difficulty =
-        '${data['difficulty'] ?? ''}'.toLowerCase();
+    final difficulty = '${data['difficulty'] ?? ''}'.toLowerCase();
 
     return subject.contains(query) ||
         topic.contains(query) ||
@@ -2031,11 +1489,8 @@ class _QuestionPaperHistoryScreenState
   // DELETE ONE
   // ==========================================================
 
-  Future<void> deletePaper(
-    String documentId,
-  ) async {
-    final collection =
-        historyCollection;
+  Future<void> deletePaper(String documentId) async {
+    final collection = historyCollection;
 
     if (collection == null) {
       return;
@@ -2049,23 +1504,18 @@ class _QuestionPaperHistoryScreenState
   // ==========================================================
 
   Future<void> deleteAllPapers() async {
-    final collection =
-        historyCollection;
+    final collection = historyCollection;
 
     if (collection == null) {
       return;
     }
 
-    final snapshot =
-        await collection.get();
+    final snapshot = await collection.get();
 
-    final batch =
-        FirebaseFirestore.instance.batch();
+    final batch = FirebaseFirestore.instance.batch();
 
     for (final document in snapshot.docs) {
-      batch.delete(
-        document.reference,
-      );
+      batch.delete(document.reference);
     }
 
     await batch.commit();
@@ -2076,44 +1526,27 @@ class _QuestionPaperHistoryScreenState
   // ==========================================================
 
   Future<void> confirmDeleteAll() async {
-    final shouldDelete =
-        await showDialog<bool>(
+    final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            'Delete All Question Papers?',
-          ),
+          title: const Text('Delete All Question Papers?'),
           content: const Text(
             'All saved question papers will be permanently deleted from your history.',
           ),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  false,
-                );
+                Navigator.pop(dialogContext, false);
               },
-              child: const Text(
-                'Cancel',
-              ),
+              child: const Text('Cancel'),
             ),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(
-                backgroundColor:
-                    Colors.red,
-              ),
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  true,
-                );
+                Navigator.pop(dialogContext, true);
               },
-              child: const Text(
-                'Delete All',
-              ),
+              child: const Text('Delete All'),
             ),
           ],
         );
@@ -2128,25 +1561,17 @@ class _QuestionPaperHistoryScreenState
           return;
         }
 
-        ScaffoldMessenger.of(context)
-            .showSnackBar(
-          const SnackBar(
-            content: Text(
-              'All question papers deleted.',
-            ),
-          ),
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('All question papers deleted.')),
         );
       } catch (e) {
         if (!mounted) {
           return;
         }
 
-        ScaffoldMessenger.of(context)
-            .showSnackBar(
+        ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Could not delete all question papers.',
-            ),
+            content: Text('Could not delete all question papers.'),
           ),
         );
       }
@@ -2157,27 +1582,18 @@ class _QuestionPaperHistoryScreenState
   // OPEN PAPER
   // ==========================================================
 
-  void openPaper(
-    Map<String, dynamic> data,
-  ) {
+  void openPaper(Map<String, dynamic> data) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            QuestionPaperViewerScreen(
+        builder: (_) => QuestionPaperViewerScreen(
           paper: '${data['paper'] ?? ''}',
-          subject:
-              '${data['subject'] ?? 'Question Paper'}',
-          year:
-              '${data['year'] ?? ''}',
-          difficulty:
-              '${data['difficulty'] ?? ''}',
-          duration:
-              '${data['duration'] ?? ''}',
-          totalMarks:
-              '${data['totalMarks'] ?? ''}',
-          createdAt:
-              getDate(data),
+          subject: '${data['subject'] ?? 'Question Paper'}',
+          year: '${data['year'] ?? ''}',
+          difficulty: '${data['difficulty'] ?? ''}',
+          duration: '${data['duration'] ?? ''}',
+          totalMarks: '${data['totalMarks'] ?? ''}',
+          createdAt: getDate(data),
         ),
       ),
     );
@@ -2187,118 +1603,74 @@ class _QuestionPaperHistoryScreenState
   // PAPER CARD
   // ==========================================================
 
-  Widget buildPaperCard(
-    QueryDocumentSnapshot<Map<String, dynamic>>
-        document,
-  ) {
+  Widget buildPaperCard(QueryDocumentSnapshot<Map<String, dynamic>> document) {
     final data = document.data();
 
-    final subject =
-        '${data['subject'] ?? 'Untitled Subject'}';
+    final subject = '${data['subject'] ?? 'Untitled Subject'}';
 
-    final topic =
-        '${data['topic'] ?? 'No topic specified'}';
+    final topic = '${data['topic'] ?? 'No topic specified'}';
 
-    final year =
-        '${data['year'] ?? ''}';
+    final year = '${data['year'] ?? ''}';
 
-    final difficulty =
-        '${data['difficulty'] ?? ''}';
+    final difficulty = '${data['difficulty'] ?? ''}';
 
-    final duration =
-        '${data['duration'] ?? ''}';
+    final duration = '${data['duration'] ?? ''}';
 
-    final totalMarks =
-        '${data['totalMarks'] ?? ''}';
+    final totalMarks = '${data['totalMarks'] ?? ''}';
 
-    final date =
-        getDate(data);
+    final date = getDate(data);
 
     return Card(
       elevation: 2,
-      margin: const EdgeInsets.only(
-        bottom: 14,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.circular(18),
-      ),
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: InkWell(
-        borderRadius:
-            BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(18),
         onTap: () {
           openPaper(data);
         },
         child: Padding(
-          padding: const EdgeInsets.all(
-            16,
-          ),
+          padding: const EdgeInsets.all(16),
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 50,
                     height: 50,
-                    decoration:
-                        BoxDecoration(
-                      color: Colors
-                          .deepPurple
-                          .shade50,
-                      borderRadius:
-                          BorderRadius
-                              .circular(
-                        14,
-                      ),
+                    decoration: BoxDecoration(
+                      color: Colors.deepPurple.shade50,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Icon(
-                      Icons
-                          .description_rounded,
-                      color:
-                          Colors.deepPurple,
+                      Icons.description_rounded,
+                      color: Colors.deepPurple,
                       size: 27,
                     ),
                   ),
-                  const SizedBox(
-                    width: 12,
-                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment
-                              .start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           subject,
                           maxLines: 1,
-                          overflow:
-                              TextOverflow
-                                  .ellipsis,
-                          style:
-                              const TextStyle(
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
                             fontSize: 17,
-                            fontWeight:
-                                FontWeight.bold,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
-                        const SizedBox(
-                          height: 4,
-                        ),
+                        const SizedBox(height: 4),
                         Text(
                           topic,
                           maxLines: 2,
-                          overflow:
-                              TextOverflow
-                                  .ellipsis,
-                          style:
-                              TextStyle(
-                            color: Colors
-                                .grey
-                                .shade700,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
                             fontSize: 13,
                           ),
                         ),
@@ -2307,31 +1679,18 @@ class _QuestionPaperHistoryScreenState
                   ),
                   PopupMenuButton<String>(
                     onSelected: (value) async {
-                      if (value ==
-                          'delete') {
-                        await deletePaper(
-                          document.id,
-                        );
+                      if (value == 'delete') {
+                        await deletePaper(document.id);
                       }
                     },
-                    itemBuilder:
-                        (context) => const [
+                    itemBuilder: (context) => const [
                       PopupMenuItem(
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons
-                                  .delete_outline,
-                              color:
-                                  Colors.red,
-                            ),
-                            SizedBox(
-                              width: 8,
-                            ),
-                            Text(
-                              'Delete',
-                            ),
+                            Icon(Icons.delete_outline, color: Colors.red),
+                            SizedBox(width: 8),
+                            Text('Delete'),
                           ],
                         ),
                       ),
@@ -2340,63 +1699,38 @@ class _QuestionPaperHistoryScreenState
                 ],
               ),
 
-              const SizedBox(
-                height: 14,
-              ),
+              const SizedBox(height: 14),
 
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  buildInfoChip(
-                    Icons.school_outlined,
-                    year,
-                  ),
-                  buildInfoChip(
-                    Icons.speed_outlined,
-                    difficulty,
-                  ),
-                  buildInfoChip(
-                    Icons.timer_outlined,
-                    duration,
-                  ),
-                  buildInfoChip(
-                    Icons.grade_outlined,
-                    '$totalMarks Marks',
-                  ),
+                  buildInfoChip(Icons.school_outlined, year),
+                  buildInfoChip(Icons.speed_outlined, difficulty),
+                  buildInfoChip(Icons.timer_outlined, duration),
+                  buildInfoChip(Icons.grade_outlined, '$totalMarks Marks'),
                 ],
               ),
 
-              const SizedBox(
-                height: 14,
-              ),
+              const SizedBox(height: 14),
 
-              const Divider(
-                height: 1,
-              ),
+              const Divider(height: 1),
 
-              const SizedBox(
-                height: 10,
-              ),
+              const SizedBox(height: 10),
 
               Row(
                 children: [
                   Icon(
                     Icons.access_time,
                     size: 16,
-                    color:
-                        Colors.grey.shade600,
+                    color: Colors.grey.shade600,
                   ),
-                  const SizedBox(
-                    width: 6,
-                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       formatDate(date),
                       style: TextStyle(
-                        color: Colors
-                            .grey
-                            .shade600,
+                        color: Colors.grey.shade600,
                         fontSize: 12,
                       ),
                     ),
@@ -2404,22 +1738,16 @@ class _QuestionPaperHistoryScreenState
                   const Text(
                     'Open Paper',
                     style: TextStyle(
-                      color:
-                          Colors.deepPurple,
-                      fontWeight:
-                          FontWeight.w600,
+                      color: Colors.deepPurple,
+                      fontWeight: FontWeight.w600,
                       fontSize: 13,
                     ),
                   ),
-                  const SizedBox(
-                    width: 4,
-                  ),
+                  const SizedBox(width: 4),
                   const Icon(
-                    Icons
-                        .arrow_forward_ios,
+                    Icons.arrow_forward_ios,
                     size: 13,
-                    color:
-                        Colors.deepPurple,
+                    color: Colors.deepPurple,
                   ),
                 ],
               ),
@@ -2434,40 +1762,21 @@ class _QuestionPaperHistoryScreenState
   // INFO CHIP
   // ==========================================================
 
-  Widget buildInfoChip(
-    IconData icon,
-    String text,
-  ) {
+  Widget buildInfoChip(IconData icon, String text) {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: Colors.grey.shade100,
-        borderRadius:
-            BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
-        mainAxisSize:
-            MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 15,
-            color: Colors.deepPurple,
-          ),
-          const SizedBox(
-            width: 5,
-          ),
+          Icon(icon, size: 15, color: Colors.deepPurple),
+          const SizedBox(width: 5),
           Text(
             text,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight:
-                  FontWeight.w500,
-            ),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
           ),
         ],
       ),
@@ -2478,40 +1787,23 @@ class _QuestionPaperHistoryScreenState
   // GROUP TITLE
   // ==========================================================
 
-  Widget buildGroupTitle(
-    String title,
-  ) {
+  Widget buildGroupTitle(String title) {
     return Padding(
-      padding:
-          const EdgeInsets.only(
-        left: 4,
-        top: 18,
-        bottom: 10,
-      ),
+      padding: const EdgeInsets.only(left: 4, top: 18, bottom: 10),
       child: Row(
         children: [
           Container(
             width: 4,
             height: 20,
             decoration: BoxDecoration(
-              color:
-                  Colors.deepPurple,
-              borderRadius:
-                  BorderRadius.circular(
-                10,
-              ),
+              color: Colors.deepPurple,
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
-          const SizedBox(
-            width: 8,
-          ),
+          const SizedBox(width: 8),
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight:
-                  FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
         ],
       ),
@@ -2523,17 +1815,9 @@ class _QuestionPaperHistoryScreenState
   // ==========================================================
 
   List<Widget> buildHistoryGroups(
-    List<
-            QueryDocumentSnapshot<
-                Map<String, dynamic>>>
-        documents,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
   ) {
-    const groups = [
-      'Today',
-      'Yesterday',
-      'Previous 7 Days',
-      'Older',
-    ];
+    const groups = ['Today', 'Yesterday', 'Previous 7 Days', 'Older'];
 
     final List<Widget> widgets = [];
 
@@ -2541,15 +1825,8 @@ class _QuestionPaperHistoryScreenState
       final matching = documents
           .where(
             (document) =>
-                matchesSearch(
-                  document.data(),
-                ) &&
-                dateGroup(
-                      getDate(
-                        document.data(),
-                      ),
-                    ) ==
-                    group,
+                matchesSearch(document.data()) &&
+                dateGroup(getDate(document.data())) == group,
           )
           .toList();
 
@@ -2557,14 +1834,10 @@ class _QuestionPaperHistoryScreenState
         continue;
       }
 
-      widgets.add(
-        buildGroupTitle(group),
-      );
+      widgets.add(buildGroupTitle(group));
 
       for (final document in matching) {
-        widgets.add(
-          buildPaperCard(document),
-        );
+        widgets.add(buildPaperCard(document));
       }
     }
 
@@ -2576,46 +1849,28 @@ class _QuestionPaperHistoryScreenState
   // ==========================================================
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
-    final collection =
-        historyCollection;
+  Widget build(BuildContext context) {
+    final collection = historyCollection;
 
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF8F6FC),
+      backgroundColor: const Color(0xFFF8F6FC),
       appBar: AppBar(
-        backgroundColor:
-            Colors.deepPurple,
-        foregroundColor:
-            Colors.white,
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
         title: const Text(
           'Question Paper Library',
-          style: TextStyle(
-            fontWeight:
-                FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            tooltip:
-                'Delete all',
-            onPressed:
-                confirmDeleteAll,
-            icon: const Icon(
-              Icons
-                  .delete_sweep_outlined,
-            ),
+            tooltip: 'Delete all',
+            onPressed: confirmDeleteAll,
+            icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
       ),
       body: collection == null
-          ? const Center(
-              child: Text(
-                'Please log in again.',
-              ),
-            )
+          ? const Center(child: Text('Please log in again.'))
           : Column(
               children: [
                 // ==================================================
@@ -2624,133 +1879,69 @@ class _QuestionPaperHistoryScreenState
 
                 Container(
                   width: double.infinity,
-                  padding:
-                      const EdgeInsets.fromLTRB(
-                    16,
-                    18,
-                    16,
-                    18,
-                  ),
-                  decoration:
-                      const BoxDecoration(
-                    color:
-                        Colors.deepPurple,
-                    borderRadius:
-                        BorderRadius.only(
-                      bottomLeft:
-                          Radius.circular(
-                        28,
-                      ),
-                      bottomRight:
-                          Radius.circular(
-                        28,
-                      ),
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                  decoration: const BoxDecoration(
+                    color: Colors.deepPurple,
+                    borderRadius: BorderRadius.only(
+                      bottomLeft: Radius.circular(28),
+                      bottomRight: Radius.circular(28),
                     ),
                   ),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Row(
                         children: [
                           Icon(
-                            Icons
-                                .auto_stories_rounded,
-                            color:
-                                Colors.white,
+                            Icons.auto_stories_rounded,
+                            color: Colors.white,
                             size: 30,
                           ),
-                          SizedBox(
-                            width: 10,
-                          ),
+                          SizedBox(width: 10),
                           Text(
                             'Your Exam Papers',
-                            style:
-                                TextStyle(
-                              color:
-                                  Colors.white,
+                            style: TextStyle(
+                              color: Colors.white,
                               fontSize: 22,
-                              fontWeight:
-                                  FontWeight.bold,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(
-                        height: 5,
-                      ),
+                      const SizedBox(height: 5),
                       Text(
                         'Generated question papers are safely stored here.',
-                        style:
-                            TextStyle(
-                          color:
-                              Colors.white70,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
                       ),
-                      const SizedBox(
-                        height: 14,
-                      ),
+                      const SizedBox(height: 14),
                       TextField(
-                        controller:
-                            searchController,
-                        onChanged:
-                            (value) {
+                        controller: searchController,
+                        onChanged: (value) {
                           setState(() {
-                            searchText =
-                                value;
+                            searchText = value;
                           });
                         },
-                        style:
-                            const TextStyle(
-                          color:
-                              Colors.black87,
-                        ),
-                        decoration:
-                            InputDecoration(
-                          filled:
-                              true,
-                          fillColor:
-                              Colors.white,
-                          hintText:
-                              'Search subject, topic, year...',
-                          prefixIcon:
-                              const Icon(
-                            Icons.search,
-                          ),
-                          suffixIcon:
-                              searchText
-                                      .isEmpty
-                                  ? null
-                                  : IconButton(
-                                      onPressed:
-                                          () {
-                                        searchController
-                                            .clear();
+                        style: const TextStyle(color: Colors.black87),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: 'Search subject, topic, year...',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: searchText.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: () {
+                                    searchController.clear();
 
-                                        setState(
-                                          () {
-                                            searchText =
-                                                '';
-                                          },
-                                        );
-                                      },
-                                      icon:
-                                          const Icon(
-                                        Icons
-                                            .clear,
-                                      ),
-                                    ),
-                          border:
-                              OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius
-                                    .circular(
-                              14,
-                            ),
-                            borderSide:
-                                BorderSide
-                                    .none,
+                                    setState(() {
+                                      searchText = '';
+                                    });
+                                  },
+                                  icon: const Icon(Icons.clear),
+                                ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
                           ),
                         ),
                       ),
@@ -2761,139 +1952,71 @@ class _QuestionPaperHistoryScreenState
                 // ==================================================
                 // LIST
                 // ==================================================
-
                 Expanded(
-                  child:
-                      StreamBuilder<
-                          QuerySnapshot<
-                              Map<String,
-                                  dynamic>>>(
+                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: collection
-                        .orderBy(
-                          'createdAt',
-                          descending:
-                              true,
-                        )
+                        .orderBy('createdAt', descending: true)
                         .snapshots(),
-                    builder:
-                        (
-                      context,
-                      snapshot,
-                    ) {
-                      if (snapshot
-                          .connectionState ==
-                          ConnectionState
-                              .waiting) {
-                        return const Center(
-                          child:
-                              CircularProgressIndicator(),
-                        );
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
                       }
 
                       if (snapshot.hasError) {
                         return Center(
-                          child:
-                              Padding(
-                            padding:
-                                const EdgeInsets
-                                    .all(
-                              24,
-                            ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
                             child: Text(
                               'Could not load question paper history.\n\n${snapshot.error}',
-                              textAlign:
-                                  TextAlign
-                                      .center,
+                              textAlign: TextAlign.center,
                             ),
                           ),
                         );
                       }
 
-                      final documents =
-                          snapshot.data?.docs ??
-                              [];
+                      final documents = snapshot.data?.docs ?? [];
 
-                      final filtered =
-                          documents
-                              .where(
-                                (
-                                  document,
-                                ) =>
-                                    matchesSearch(
-                                  document
-                                      .data(),
-                                ),
-                              )
-                              .toList();
+                      final filtered = documents
+                          .where((document) => matchesSearch(document.data()))
+                          .toList();
 
                       if (filtered.isEmpty) {
                         return Center(
-                          child:
-                              Padding(
-                            padding:
-                                const EdgeInsets
-                                    .all(
-                              30,
-                            ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(30),
                             child: Column(
-                              mainAxisSize:
-                                  MainAxisSize
-                                      .min,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
                                   width: 80,
                                   height: 80,
-                                  decoration:
-                                      BoxDecoration(
-                                    color: Colors
-                                        .deepPurple
-                                        .shade50,
-                                    shape:
-                                        BoxShape
-                                            .circle,
+                                  decoration: BoxDecoration(
+                                    color: Colors.deepPurple.shade50,
+                                    shape: BoxShape.circle,
                                   ),
-                                  child:
-                                      const Icon(
-                                    Icons
-                                        .description_outlined,
+                                  child: const Icon(
+                                    Icons.description_outlined,
                                     size: 40,
-                                    color:
-                                        Colors
-                                            .deepPurple,
+                                    color: Colors.deepPurple,
                                   ),
                                 ),
-                                const SizedBox(
-                                  height: 18,
-                                ),
+                                const SizedBox(height: 18),
                                 const Text(
                                   'No Question Papers Yet',
-                                  style:
-                                      TextStyle(
-                                    fontSize:
-                                        19,
-                                    fontWeight:
-                                        FontWeight
-                                            .bold,
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                const SizedBox(
-                                  height: 8,
-                                ),
+                                const SizedBox(height: 8),
                                 Text(
-                                  searchText
-                                          .isEmpty
+                                  searchText.isEmpty
                                       ? 'Generate your first question paper and it will appear here.'
                                       : 'No papers match your search.',
-                                  textAlign:
-                                      TextAlign
-                                          .center,
-                                  style:
-                                      const TextStyle(
-                                    color:
-                                        Colors
-                                            .grey,
-                                    fontSize:
-                                        13,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.grey,
+                                    fontSize: 13,
                                   ),
                                 ),
                               ],
@@ -2903,18 +2026,8 @@ class _QuestionPaperHistoryScreenState
                       }
 
                       return ListView(
-                        padding:
-                            const EdgeInsets
-                                .fromLTRB(
-                          16,
-                          4,
-                          16,
-                          30,
-                        ),
-                        children:
-                            buildHistoryGroups(
-                          documents,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
+                        children: buildHistoryGroups(documents),
                       );
                     },
                   ),
@@ -2929,8 +2042,7 @@ class _QuestionPaperHistoryScreenState
 // QUESTION PAPER VIEWER
 // ============================================================
 
-class QuestionPaperViewerScreen
-    extends StatelessWidget {
+class QuestionPaperViewerScreen extends StatelessWidget {
   final String paper;
   final String subject;
   final String year;
@@ -2957,83 +2069,56 @@ class QuestionPaperViewerScreen
 
     final date = createdAt!;
 
-    final hour =
-        date.hour == 0 ? 12 : date.hour > 12
-            ? date.hour - 12
-            : date.hour;
+    final hour = date.hour == 0
+        ? 12
+        : date.hour > 12
+        ? date.hour - 12
+        : date.hour;
 
-    final minute =
-        date.minute.toString().padLeft(
-              2,
-              '0',
-            );
+    final minute = date.minute.toString().padLeft(2, '0');
 
-    final period =
-        date.hour >= 12 ? 'PM' : 'AM';
+    final period = date.hour >= 12 ? 'PM' : 'AM';
 
     return '${date.day}/${date.month}/${date.year} • $hour:$minute $period';
   }
 
-  Future<void> copyPaper(
-    BuildContext context,
-  ) async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: paper,
-      ),
-    );
+  Future<void> copyPaper(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: paper));
 
     if (!context.mounted) {
       return;
     }
 
-    ScaffoldMessenger.of(context)
-        .showSnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text(
-          'Question paper copied to clipboard.',
-        ),
-        behavior:
-            SnackBarBehavior.floating,
+        content: Text('Question paper copied to clipboard.'),
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-          const Color(0xFFF8F6FC),
+      backgroundColor: const Color(0xFFF8F6FC),
       appBar: AppBar(
-        backgroundColor:
-            Colors.deepPurple,
-        foregroundColor:
-            Colors.white,
-        title: const Text(
-          'Question Paper',
-        ),
+        backgroundColor: Colors.deepPurple,
+        foregroundColor: Colors.white,
+        title: const Text('Question Paper'),
         actions: [
           IconButton(
             tooltip: 'Copy',
             onPressed: () {
-              copyPaper(
-                context,
-              );
+              copyPaper(context);
             },
-            icon: const Icon(
-              Icons.copy_outlined,
-            ),
+            icon: const Icon(Icons.copy_outlined),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding:
-            const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ==================================================
             // PAPER INFORMATION
@@ -3041,105 +2126,60 @@ class QuestionPaperViewerScreen
 
             Card(
               elevation: 2,
-              shape:
-                  RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(
-                  18,
-                ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Padding(
-                padding:
-                    const EdgeInsets.all(
-                  18,
-                ),
+                padding: const EdgeInsets.all(18),
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
                         Container(
                           width: 48,
                           height: 48,
-                          decoration:
-                              BoxDecoration(
-                            color: Colors
-                                .deepPurple
-                                .shade50,
-                            borderRadius:
-                                BorderRadius
-                                    .circular(
-                              13,
-                            ),
+                          decoration: BoxDecoration(
+                            color: Colors.deepPurple.shade50,
+                            borderRadius: BorderRadius.circular(13),
                           ),
-                          child:
-                              const Icon(
-                            Icons
-                                .description_rounded,
-                            color: Colors
-                                .deepPurple,
+                          child: const Icon(
+                            Icons.description_rounded,
+                            color: Colors.deepPurple,
                           ),
                         ),
-                        const SizedBox(
-                          width: 12,
-                        ),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             subject,
-                            style:
-                                const TextStyle(
+                            style: const TextStyle(
                               fontSize: 20,
-                              fontWeight:
-                                  FontWeight
-                                      .bold,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
                       ],
                     ),
 
-                    const SizedBox(
-                      height: 16,
-                    ),
+                    const SizedBox(height: 16),
 
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _viewerChip(
-                          Icons
-                              .school_outlined,
-                          year,
-                        ),
-                        _viewerChip(
-                          Icons
-                              .speed_outlined,
-                          difficulty,
-                        ),
-                        _viewerChip(
-                          Icons
-                              .timer_outlined,
-                          duration,
-                        ),
-                        _viewerChip(
-                          Icons
-                              .grade_outlined,
-                          '$totalMarks Marks',
-                        ),
+                        _viewerChip(Icons.school_outlined, year),
+                        _viewerChip(Icons.speed_outlined, difficulty),
+                        _viewerChip(Icons.timer_outlined, duration),
+                        _viewerChip(Icons.grade_outlined, '$totalMarks Marks'),
                       ],
                     ),
 
-                    const SizedBox(
-                      height: 12,
-                    ),
+                    const SizedBox(height: 12),
 
                     Text(
                       'Generated: ${formatDate()}',
                       style: TextStyle(
-                        color: Colors
-                            .grey
-                            .shade600,
+                        color: Colors.grey.shade600,
                         fontSize: 12,
                       ),
                     ),
@@ -3151,124 +2191,67 @@ class QuestionPaperViewerScreen
             // ==================================================
             // PAPER
             // ==================================================
-
             Card(
               elevation: 2,
-              margin:
-                  const EdgeInsets.only(
-                top: 16,
-              ),
-              shape:
-                  RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(
-                  18,
-                ),
+              margin: const EdgeInsets.only(top: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Padding(
-                padding:
-                    const EdgeInsets.all(
-                  20,
-                ),
+                padding: const EdgeInsets.all(20),
                 child: SelectableText(
                   paper,
-                  style:
-                      const TextStyle(
-                    fontSize: 14,
-                    height: 1.6,
-                  ),
+                  style: const TextStyle(fontSize: 14, height: 1.6),
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
 
             SizedBox(
               width: double.infinity,
               height: 52,
-              child:
-                  ElevatedButton.icon(
+              child: ElevatedButton.icon(
                 onPressed: () {
-                  copyPaper(
-                    context,
-                  );
+                  copyPaper(context);
                 },
-                icon: const Icon(
-                  Icons.copy,
-                ),
+                icon: const Icon(Icons.copy),
                 label: const Text(
                   'Copy Question Paper',
-                  style:
-                      TextStyle(
-                    fontSize: 15,
-                    fontWeight:
-                        FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
-                style:
-                    ElevatedButton
-                        .styleFrom(
-                  backgroundColor:
-                      Colors.deepPurple,
-                  foregroundColor:
-                      Colors.white,
-                  shape:
-                      RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(
-                      14,
-                    ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
           ],
         ),
       ),
     );
   }
 
-  Widget _viewerChip(
-    IconData icon,
-    String text,
-  ) {
+  Widget _viewerChip(IconData icon, String text) {
     return Container(
-      padding:
-          const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: Colors.grey.shade100,
-        borderRadius:
-            BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
-        mainAxisSize:
-            MainAxisSize.min,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 15,
-            color: Colors.deepPurple,
-          ),
-          const SizedBox(
-            width: 5,
-          ),
+          Icon(icon, size: 15, color: Colors.deepPurple),
+          const SizedBox(width: 5),
           Text(
             text,
-            style:
-                const TextStyle(
-              fontSize: 12,
-              fontWeight:
-                  FontWeight.w500,
-            ),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
           ),
         ],
       ),
