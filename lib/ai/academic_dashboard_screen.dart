@@ -1,2704 +1,1150 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../services/performance_analysis_service.dart';
+import '../screens/student/events_screen.dart';
+import '../screens/student/leave_status_screen.dart';
+
+import 'performance_analysis_screen.dart';
+import 'study_planner_screen.dart';
+
+const _purple = Color(0xFF6B4FD3);
+const _background = Color(0xFFF7F5FA);
+const _green = Color(0xFF15966B);
+const _blue = Color(0xFF2476D2);
+const _orange = Color(0xFFB86B18);
+const _red = Color(0xFFB94040);
+
+String _percent(double? rate) {
+  return rate == null ? 'Unavailable' : '${(rate * 100).toStringAsFixed(1)}%';
+}
+
+// ==========================================
+// LEAVE SUMMARY MODEL
+// ==========================================
+
+class _LeaveSummary {
+  final int pending;
+  final int approved;
+  final int rejected;
+  final int other;
+
+  const _LeaveSummary(this.pending, this.approved, this.rejected, this.other);
+
+  int get total => pending + approved + rejected + other;
+}
+
+// ==========================================
+// COMBINED ACADEMIC DATA
+// ==========================================
+
+class _AcademicData {
+  final PerformanceSnapshot activity;
+
+  final PerformanceSource<_LeaveSummary> leaves;
+
+  const _AcademicData(this.activity, this.leaves);
+}
+
+// ==========================================
+// LOAD AUTHORIZED STUDENT RECORDS
+// ==========================================
+
+Future<_AcademicData> _loadDashboard(String uid) async {
+  final activity = await PerformanceAnalysisService.load();
+
+  if (activity.uid != uid || FirebaseAuth.instance.currentUser?.uid != uid) {
+    throw StateError('Account changed.');
+  }
+
+  PerformanceSource<_LeaveSummary> leaves;
+
+  try {
+    final records = await FirebaseFirestore.instance
+        .collection('leave_requests')
+        .where('studentUid', isEqualTo: uid)
+        .get(const GetOptions(source: Source.server))
+        .timeout(const Duration(seconds: 25));
+
+    int pending = 0;
+    int approved = 0;
+    int rejected = 0;
+    int other = 0;
+
+    for (final doc in records.docs) {
+      final record = doc.data();
+
+      if (record['studentUid'] != uid) {
+        continue;
+      }
+
+      final status = record['status']?.toString().trim().toLowerCase();
+
+      switch (status) {
+        case 'pending':
+          pending++;
+          break;
+
+        case 'approved':
+          approved++;
+          break;
+
+        case 'rejected':
+          rejected++;
+          break;
+
+        default:
+          other++;
+      }
+    }
+
+    leaves = PerformanceSource<_LeaveSummary>(
+      _LeaveSummary(pending, approved, rejected, other),
+    );
+  } on FirebaseException catch (e) {
+    leaves = PerformanceSource<_LeaveSummary>(
+      null,
+      e.code == 'permission-denied'
+          ? 'Leave records are not permitted by '
+                'the current database rules.'
+          : 'Leave records could not be loaded.',
+    );
+  } catch (_) {
+    leaves = const PerformanceSource<_LeaveSummary>(
+      null,
+      'Leave records unavailable.',
+    );
+  }
+
+  if (FirebaseAuth.instance.currentUser?.uid != uid) {
+    throw StateError('Account changed.');
+  }
+
+  return _AcademicData(activity, leaves);
+}
+
+// ==========================================
+// ACADEMIC DASHBOARD ENTRY POINT
+// ==========================================
 
 class AcademicDashboardScreen extends StatelessWidget {
   const AcademicDashboardScreen({super.key});
 
-  static const Color primaryColor = Color(0xFF6B4FD3);
-  static const Color darkPurple = Color(0xFF4D36A8);
-  static const Color lightPurple = Color(0xFFF2EEFF);
-  static const Color backgroundColor = Color(0xFFF7F7FB);
-
-  Future<DocumentSnapshot<Map<String, dynamic>>> getStudentData() async {
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user == null) {
-      throw Exception('No student is currently logged in.');
-    }
-
-    final result = await FirebaseFirestore.instance
-        .collection('users')
-        .where('uid', isEqualTo: user.uid)
-        .limit(1)
-        .get();
-
-    if (result.docs.isEmpty) {
-      throw Exception('Student profile not found.');
-    }
-
-    return result.docs.first;
-  }
-
-  DateTime? _getDate(dynamic value) {
-    if (value == null) {
-      return null;
-    }
-
-    if (value is Timestamp) {
-      return value.toDate();
-    }
-
-    if (value is DateTime) {
-      return value;
-    }
-
-    if (value is String) {
-      return DateTime.tryParse(value);
-    }
-
-    return null;
-  }
-
-  String _formatDate(dynamic value) {
-    final date = _getDate(value);
-
-    if (date == null) {
-      return '--';
-    }
-
-    return DateFormat('dd MMM yyyy').format(date);
-  }
-
-  String _formatShortDate(dynamic value) {
-    final date = _getDate(value);
-
-    if (date == null) {
-      return '--';
-    }
-
-    return DateFormat('dd MMM').format(date);
-  }
-
-  String _formatTime(dynamic value) {
-    final date = _getDate(value);
-
-    if (date == null) {
-      return '';
-    }
-
-    return DateFormat('hh:mm a').format(date);
-  }
-
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-
-    if (hour < 12) {
-      return 'Good Morning';
-    }
-
-    if (hour < 17) {
-      return 'Good Afternoon';
-    }
-
-    return 'Good Evening';
-  }
-
-  String _firstAvailableString(
-    Map<String, dynamic> data,
-    List<String> keys, {
-    String fallback = '',
-  }) {
-    for (final key in keys) {
-      final value = data[key];
-
-      if (value != null && value.toString().trim().isNotEmpty) {
-        return value.toString().trim();
-      }
-    }
-
-    return fallback;
-  }
-
-  bool _isCompletedAssignment(Map<String, dynamic> data) {
-    final status = data['status']?.toString().toLowerCase().trim();
-
-    return status == 'completed' ||
-        status == 'submitted' ||
-        status == 'done' ||
-        status == 'closed';
-  }
-
-  bool _isExpiredAssignment(Map<String, dynamic> data) {
-    final dueDate = _getDate(
-      data['dueDate'] ?? data['deadline'] ?? data['dueAt'],
-    );
-
-    if (dueDate == null) {
-      return false;
-    }
-
-    return dueDate.isBefore(DateTime.now()) &&
-        !_isCompletedAssignment(data);
-  }
-
-  bool _isUpcomingAssignment(Map<String, dynamic> data) {
-    if (_isCompletedAssignment(data)) {
-      return false;
-    }
-
-    final dueDate = _getDate(
-      data['dueDate'] ?? data['deadline'] ?? data['dueAt'],
-    );
-
-    if (dueDate == null) {
-      return true;
-    }
-
-    return !dueDate.isBefore(DateTime.now());
-  }
-
-  bool _isUpcomingEvent(Map<String, dynamic> data) {
-    final eventDate = _getDate(
-      data['eventDate'] ??
-          data['date'] ??
-          data['startDate'] ??
-          data['startAt'] ??
-          data['createdAt'],
-    );
-
-    if (eventDate == null) {
-      return true;
-    }
-
-    return !eventDate.isBefore(DateTime.now());
-  }
-
-  int _countAttendanceStatus(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-    String wantedStatus,
-  ) {
-    int count = 0;
-
-    for (final doc in documents) {
-      final status = doc.data()['status']?.toString().toLowerCase().trim();
-
-      if (status == wantedStatus) {
-        count++;
-      }
-    }
-
-    return count;
-  }
-
-  int _countValidAttendanceRecords(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-  ) {
-    int count = 0;
-
-    for (final doc in documents) {
-      final status = doc.data()['status']?.toString().toLowerCase().trim();
-
-      if (status == 'present' ||
-          status == 'absent' ||
-          status == 'late' ||
-          status == 'leave') {
-        count++;
-      }
-    }
-
-    return count;
-  }
-
-  double _calculateAttendancePercentage(
-    List<QueryDocumentSnapshot<Map<String, dynamic>>> documents,
-  ) {
-    if (documents.isEmpty) {
-      return 0;
-    }
-
-    int present = 0;
-    int total = 0;
-
-    for (final doc in documents) {
-      final data = doc.data();
-      final status = data['status']?.toString().toLowerCase().trim();
-
-      if (status == null || status.isEmpty) {
-        continue;
-      }
-
-      if (status == 'present' ||
-          status == 'absent' ||
-          status == 'late' ||
-          status == 'leave') {
-        total++;
-
-        if (status == 'present' || status == 'late') {
-          present++;
-        }
-      }
-    }
-
-    if (total == 0) {
-      return 0;
-    }
-
-    return (present / total) * 100;
-  }
-
-  Color _attendanceColor(double percentage) {
-    if (percentage >= 90) {
-      return Colors.green;
-    }
-
-    if (percentage >= 75) {
-      return Colors.orange;
-    }
-
-    return Colors.red;
-  }
-
-  String _attendanceStatus(double percentage, int attendanceCount) {
-    if (attendanceCount == 0) {
-      return 'No attendance data yet';
-    }
-
-    if (percentage >= 90) {
-      return 'Excellent attendance';
-    }
-
-    if (percentage >= 75) {
-      return 'Attendance needs attention';
-    }
-
-    return 'Attendance is at risk';
-  }
-
-  String _getAcademicPriority({
-    required double attendance,
-    required int pendingAssignments,
-    required int overdueAssignments,
-    required int upcomingEvents,
-    required int pendingLeaves,
-  }) {
-    if (attendance > 0 && attendance < 75) {
-      return 'Improve attendance';
-    }
-
-    if (overdueAssignments > 0) {
-      return 'Complete overdue work';
-    }
-
-    if (pendingAssignments >= 3) {
-      return 'Focus on assignments';
-    }
-
-    if (pendingLeaves > 0) {
-      return 'Check leave requests';
-    }
-
-    if (upcomingEvents > 0) {
-      return 'Stay updated with events';
-    }
-
-    return 'Maintain your learning rhythm';
-  }
-
-  String _getInsightMessage({
-    required double attendance,
-    required int pendingAssignments,
-    required int overdueAssignments,
-    required int upcomingEvents,
-    required int pendingLeaves,
-  }) {
-    if (attendance > 0 && attendance < 75) {
-      return 'Your attendance needs immediate attention. Try to attend upcoming classes regularly and avoid unnecessary absences.';
-    }
-
-    if (overdueAssignments > 0) {
-      return 'You have overdue academic work. Complete the oldest pending task first to get back on track.';
-    }
-
-    if (pendingAssignments >= 3) {
-      return 'You have several pending assignments. Create a small study plan and complete them one by one.';
-    }
-
-    if (attendance >= 90 && pendingAssignments == 0) {
-      return 'Excellent work! Your attendance and academic workload look healthy. Keep maintaining this consistency.';
-    }
-
-    if (upcomingEvents > 0) {
-      return 'Your academic schedule looks manageable. Keep an eye on upcoming events and continue your regular study routine.';
-    }
-
-    if (pendingLeaves > 0) {
-      return 'You have a leave request awaiting attention. Check its current status when convenient.';
-    }
-
-    return 'Stay consistent with your classes, assignments and academic activities. Small daily progress creates strong results.';
-  }
-
-  int _calculateAcademicScore({
-    required double attendance,
-    required int pendingAssignments,
-    required int overdueAssignments,
-    required int upcomingEvents,
-    required int pendingLeaves,
-  }) {
-    double score = 60;
-
-    if (attendance >= 90) {
-      score += 25;
-    } else if (attendance >= 80) {
-      score += 18;
-    } else if (attendance >= 75) {
-      score += 10;
-    } else if (attendance > 0) {
-      score -= 10;
-    }
-
-    if (pendingAssignments == 0) {
-      score += 10;
-    } else if (pendingAssignments <= 2) {
-      score += 5;
-    } else {
-      score -= 5;
-    }
-
-    if (overdueAssignments > 0) {
-      score -= overdueAssignments * 8;
-    }
-
-    if (upcomingEvents > 0) {
-      score += 2;
-    }
-
-    if (pendingLeaves > 0) {
-      score -= 2;
-    }
-
-    return score.clamp(0, 100).round();
-  }
-
-  String _scoreLabel(int score) {
-    if (score >= 90) {
-      return 'Excellent';
-    }
-
-    if (score >= 75) {
-      return 'Good';
-    }
-
-    if (score >= 60) {
-      return 'Needs Attention';
-    }
-
-    return 'Needs Improvement';
-  }
-
-  Color _scoreColor(int score) {
-    if (score >= 90) {
-      return Colors.green;
-    }
-
-    if (score >= 75) {
-      return primaryColor;
-    }
-
-    if (score >= 60) {
-      return Colors.orange;
-    }
-
-    return Colors.red;
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      body: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        future: getStudentData(),
-        builder: (context, studentSnapshot) {
-          if (studentSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: primaryColor,
-              ),
-            );
-          }
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
 
-          if (studentSnapshot.hasError) {
-            return _ErrorView(
-              message: studentSnapshot.error.toString(),
-              onRetry: () {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                    builder: (_) => const AcademicDashboardScreen(),
+        if (user == null ||
+            FirebaseAuth.instance.currentUser?.uid != user.uid) {
+          return const Scaffold(
+            body: Center(child: Text('Sign in to view academic activity.')),
+          );
+        }
+
+        return _StudentAcademicDashboard(
+          key: ValueKey(user.uid),
+          uid: user.uid,
+        );
+      },
+    );
+  }
+}
+
+// ==========================================
+// STUDENT DASHBOARD
+// ==========================================
+
+class _StudentAcademicDashboard extends StatefulWidget {
+  final String uid;
+
+  const _StudentAcademicDashboard({super.key, required this.uid});
+
+  @override
+  State<_StudentAcademicDashboard> createState() =>
+      _StudentAcademicDashboardState();
+}
+
+class _StudentAcademicDashboardState extends State<_StudentAcademicDashboard> {
+  late Future<_AcademicData> _future;
+
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _future = _loadDashboard(widget.uid);
+  }
+
+  Future<void> _refresh() async {
+    if (_refreshing) {
+      return;
+    }
+
+    final future = _loadDashboard(widget.uid);
+
+    setState(() {
+      _refreshing = true;
+      _future = future;
+    });
+
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder handles the error state.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+        });
+      }
+    }
+  }
+
+  void _open(Widget page) {
+    if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+      return;
+    }
+
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  // ========================================
+  // SHARED UI COMPONENTS
+  // ========================================
+
+  Widget _panel(
+    String title,
+    IconData icon,
+    Widget child, {
+    Color color = _purple,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _note(String value) {
+    return Text(
+      value,
+      style: const TextStyle(fontSize: 12, height: 1.5, color: Colors.grey),
+    );
+  }
+
+  Widget _metric(String label, String value, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label)),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(color: color, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    String title,
+    String value,
+    String subtitle,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: color.withValues(alpha: 0.15)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 26),
+          const SizedBox(height: 10),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 23,
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 5),
+          _note(subtitle),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // DASHBOARD HEADER
+  // ========================================
+
+  Widget _header(_AcademicData data) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(23),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF5535B0), Color(0xFF9276E8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(23),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.school_outlined, size: 43, color: Colors.white),
+          const SizedBox(height: 12),
+          const Text(
+            'Your academic journey',
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Track your recorded activity, stay '
+            'organized and choose your next '
+            'learning step.',
+            style: TextStyle(color: Colors.white, height: 1.5),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Activity refreshed: '
+            '${DateFormat('dd MMM yyyy, HH:mm').format(data.activity.loadedAt)}',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // ACADEMIC OVERVIEW
+  // ========================================
+
+  Widget _overview(_AcademicData data) {
+    final attendance = data.activity.attendance.data?.overall;
+
+    final assignments = data.activity.assignments.data;
+
+    final leaves = data.leaves.data;
+
+    final doubts = data.activity.doubts.data;
+
+    final submissionText =
+        assignments == null || !assignments.submissionsAvailable
+        ? 'Unavailable'
+        : '${assignments.count('Submitted')}'
+              '/${assignments.items.length}';
+
+    final doubtCount = doubts == null
+        ? 'Unavailable'
+        : '${doubts.values.fold<int>(0, (total, questionCount) => total + questionCount)}';
+
+    final tiles = <Widget>[
+      _tile(
+        'Recorded attendance',
+        _percent(attendance?.rate),
+        attendance == null
+            ? 'Records unavailable'
+            : '${attendance.total} valid records',
+        Icons.calendar_today,
+        _green,
+      ),
+      _tile(
+        'Submitted assignments',
+        submissionText,
+        'Class-targeted work only',
+        Icons.assignment_turned_in_outlined,
+        _blue,
+      ),
+      _tile(
+        'AI questions',
+        doubtCount,
+        'Recorded learning activity',
+        Icons.question_answer_outlined,
+        _purple,
+      ),
+      _tile(
+        'Pending leave requests',
+        leaves == null ? 'Unavailable' : '${leaves.pending}',
+        'Student-linked requests',
+        Icons.description_outlined,
+        _orange,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 760
+            ? 4
+            : constraints.maxWidth >= 350
+            ? 2
+            : 1;
+
+        final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: tiles.map((tile) {
+            return SizedBox(width: width, child: tile);
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  // ========================================
+  // ATTENDANCE BREAKDOWN
+  // ========================================
+
+  Widget _attendance(_AcademicData data) {
+    final records = data.activity.attendance.data;
+
+    final attendance = records?.overall;
+
+    if (attendance == null) {
+      return _panel(
+        'Attendance breakdown',
+        Icons.calendar_today,
+        Text(
+          data.activity.attendance.error ?? 'Attendance records unavailable.',
+        ),
+        color: _green,
+      );
+    }
+
+    final rate = attendance.rate;
+
+    return _panel(
+      'Attendance breakdown',
+      Icons.calendar_today,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _percent(rate),
+            style: const TextStyle(
+              color: _green,
+              fontSize: 30,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          if (rate != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: rate,
+                color: _green,
+                minHeight: 10,
+                backgroundColor: const Color(0xFFE4F3EA),
+              ),
+            ),
+
+          if (rate == null) const Text('No valid attendance records yet.'),
+
+          const SizedBox(height: 16),
+
+          _metric('Total recorded classes', '${attendance.total}', _purple),
+          _metric('Present', '${attendance.present}', _green),
+          _metric('Late', '${attendance.late}', _orange),
+          _metric('Absent', '${attendance.absent}', _red),
+          _metric('Leave', '${attendance.leave}', _blue),
+
+          const Divider(height: 24),
+
+          _note(
+            'Recorded attendance = (present + late) '
+            'divided by all valid recorded statuses. '
+            'This is not an official examination '
+            'eligibility calculation.',
+          ),
+
+          if (records != null && records.ignored > 0) ...[
+            const SizedBox(height: 8),
+            _note(
+              '${records.ignored} invalid or '
+              'duplicate records excluded.',
+            ),
+          ],
+        ],
+      ),
+      color: _green,
+    );
+  }
+
+  // ========================================
+  // ASSIGNMENT WORKLOAD
+  // ========================================
+
+  Widget _assignments(_AcademicData data) {
+    final assignments = data.activity.assignments.data;
+
+    if (assignments == null) {
+      return _panel(
+        'Assignment workload',
+        Icons.assignment_outlined,
+        Text(
+          data.activity.assignments.error ?? 'Assignment records unavailable.',
+        ),
+        color: _blue,
+      );
+    }
+
+    final outstanding = assignments.items
+        .where(
+          (item) =>
+              item.status == 'Overdue' ||
+              item.status == 'Pending' ||
+              item.status == 'No deadline',
+        )
+        .take(5);
+
+    return _panel(
+      'Assignment workload',
+      Icons.assignment_outlined,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _metric(
+            'Class-targeted assignments',
+            '${assignments.items.length}',
+            _blue,
+          ),
+
+          if (assignments.submissionsAvailable) ...[
+            _metric('Submitted', '${assignments.count('Submitted')}', _green),
+            _metric('Pending', '${assignments.count('Pending')}', _purple),
+            _metric('Overdue', '${assignments.count('Overdue')}', _red),
+            _metric(
+              'No deadline',
+              '${assignments.count('No deadline')}',
+              _orange,
+            ),
+
+            if (assignments.items.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value:
+                    assignments.count('Submitted') / assignments.items.length,
+                color: _blue,
+                minHeight: 8,
+              ),
+              const SizedBox(height: 10),
+              _note('Individual assignment submission progress.'),
+            ],
+
+            if (outstanding.isNotEmpty) ...[
+              const Divider(height: 30),
+              const Text(
+                'Outstanding academic work',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+
+              ...outstanding.map((item) {
+                final overdue = item.status == 'Overdue';
+
+                final deadline = item.due == null
+                    ? 'Deadline unavailable'
+                    : DateFormat('dd MMM yyyy, HH:mm').format(item.due!);
+
+                return Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: overdue ? const Color(0xFFFFEEEE) : _background,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(item.subject),
+                      const SizedBox(height: 5),
+                      _note(deadline),
+                      const SizedBox(height: 8),
+                      Text(
+                        item.status,
+                        style: TextStyle(
+                          color: overdue ? _red : _blue,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 );
-              },
+              }),
+            ],
+          ] else
+            const Text(
+              'Submission records unavailable. '
+              'Completion and overdue counts '
+              'cannot be determined.',
+            ),
+
+          if (assignments.items.isEmpty)
+            const Text(
+              'No explicitly class-targeted '
+              'assignments found.',
+            ),
+
+          const SizedBox(height: 12),
+
+          _note(
+            'Based on individual UID-linked submissions, '
+            'not assignment document status. Legacy or '
+            'unscoped records may be excluded.',
+          ),
+        ],
+      ),
+      color: _blue,
+    );
+  }
+
+  // ========================================
+  // SUBJECT-WISE LEARNING ACTIVITY
+  // ========================================
+
+  Widget _subjectActivity(_AcademicData data) {
+    final attendance = data.activity.attendance.data;
+
+    final doubts = data.activity.doubts.data;
+
+    final subjects = <String>{
+      if (attendance != null) ...attendance.subjects.keys,
+      if (doubts != null) ...doubts.keys,
+    }.toList()..sort();
+
+    return _panel(
+      'Subject activity',
+      Icons.menu_book_outlined,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (subjects.isEmpty)
+            const Text('No subject-linked activity available.'),
+
+          ...subjects.take(6).map((subject) {
+            final rate = attendance?.subjects[subject]?.rate;
+
+            final questions = doubts == null
+                ? 'Unavailable'
+                : '${doubts[subject] ?? 0}';
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    subject,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text('Attendance: ${_percent(rate)}'),
+                  const SizedBox(height: 4),
+                  Text(
+                    'AI questions: $questions',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+
+                  if (rate != null) ...[
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: rate,
+                      color: _purple,
+                      minHeight: 7,
+                    ),
+                  ],
+                ],
+              ),
             );
-          }
+          }),
 
-          if (!studentSnapshot.hasData) {
-            return const _ErrorView(
-              message: 'Unable to load student information.',
-            );
-          }
+          if (subjects.length > 6)
+            Text(
+              '${subjects.length - 6} more subject '
+              'labels in Performance Analysis.',
+            ),
 
-          final studentData = studentSnapshot.data!.data() ?? {};
+          _note(
+            'Grouped by recorded subject labels. '
+            'Question counts are not marks or '
+            'evidence of weak academic ability.',
+          ),
 
-          final studentName = _firstAvailableString(
-            studentData,
-            ['name', 'studentName', 'fullName', 'displayName'],
-            fallback: 'Student',
-          );
+          const SizedBox(height: 8),
 
-          final registerNumber = _firstAvailableString(
-            studentData,
-            ['registerNo', 'rollNo', 'registerNumber', 'rollNumber'],
-            fallback: 'Not available',
-          );
-
-          final department = _firstAvailableString(
-            studentData,
-            ['department', 'dept'],
-          );
-
-          final year = _firstAvailableString(
-            studentData,
-            ['year'],
-          );
-
-          final section = _firstAvailableString(
-            studentData,
-            ['section'],
-          );
-
-          final studentId = _firstAvailableString(
-            studentData,
-            ['uid', 'studentId'],
-            fallback: FirebaseAuth.instance.currentUser?.uid ?? '',
-          );
-
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance
-                .collection('attendance')
-                .where('studentId', isEqualTo: studentId)
-                .snapshots(),
-            builder: (context, attendanceSnapshot) {
-              final attendanceDocs =
-                  attendanceSnapshot.data?.docs ??
-                  <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-              final attendancePercentage =
-                  _calculateAttendancePercentage(attendanceDocs);
-
-              final presentCount =
-                  _countAttendanceStatus(attendanceDocs, 'present');
-
-              final absentCount =
-                  _countAttendanceStatus(attendanceDocs, 'absent');
-
-              final lateCount =
-                  _countAttendanceStatus(attendanceDocs, 'late');
-
-              final leaveAttendanceCount =
-                  _countAttendanceStatus(attendanceDocs, 'leave');
-
-              final validAttendanceCount =
-                  _countValidAttendanceRecords(attendanceDocs);
-
-              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                stream: FirebaseFirestore.instance
-                    .collection('assignments')
-                    .orderBy('createdAt', descending: true)
-                    .snapshots(),
-                builder: (context, assignmentSnapshot) {
-                  final assignmentDocs =
-                      assignmentSnapshot.data?.docs ??
-                      <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-                  final assignments = assignmentDocs
-                      .map((doc) => doc.data())
-                      .toList();
-
-                  final completedAssignments = assignments
-                      .where(_isCompletedAssignment)
-                      .length;
-
-                  final pendingAssignments =
-                      assignments.where(_isUpcomingAssignment).length;
-
-                  final overdueAssignments =
-                      assignments.where(_isExpiredAssignment).length;
-
-                  final upcomingAssignmentList = assignments
-                      .where(_isUpcomingAssignment)
-                      .toList();
-
-                  upcomingAssignmentList.sort((a, b) {
-                    final aDate = _getDate(
-                      a['dueDate'] ?? a['deadline'] ?? a['dueAt'],
-                    );
-
-                    final bDate = _getDate(
-                      b['dueDate'] ?? b['deadline'] ?? b['dueAt'],
-                    );
-
-                    if (aDate == null && bDate == null) {
-                      return 0;
-                    }
-
-                    if (aDate == null) {
-                      return 1;
-                    }
-
-                    if (bDate == null) {
-                      return -1;
-                    }
-
-                    return aDate.compareTo(bDate);
-                  });
-
-                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: FirebaseFirestore.instance
-                        .collection('events')
-                        .orderBy('createdAt', descending: true)
-                        .snapshots(),
-                    builder: (context, eventSnapshot) {
-                      final eventDocs =
-                          eventSnapshot.data?.docs ??
-                          <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-                      final events = eventDocs
-                          .map((doc) => doc.data())
-                          .where(_isUpcomingEvent)
-                          .toList();
-
-                      events.sort((a, b) {
-                        final aDate = _getDate(
-                          a['eventDate'] ??
-                              a['date'] ??
-                              a['startDate'] ??
-                              a['startAt'] ??
-                              a['createdAt'],
-                        );
-
-                        final bDate = _getDate(
-                          b['eventDate'] ??
-                              b['date'] ??
-                              b['startDate'] ??
-                              b['startAt'] ??
-                              b['createdAt'],
-                        );
-
-                        if (aDate == null && bDate == null) {
-                          return 0;
-                        }
-
-                        if (aDate == null) {
-                          return 1;
-                        }
-
-                        if (bDate == null) {
-                          return -1;
-                        }
-
-                        return aDate.compareTo(bDate);
-                      });
-
-                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance
-                            .collection('leave_requests')
-                            .where(
-                              'studentUid',
-                              isEqualTo:
-                                  FirebaseAuth.instance.currentUser?.uid,
-                            )
-                            .snapshots(),
-                        builder: (context, leaveSnapshot) {
-                          final leaveDocs =
-                              leaveSnapshot.data?.docs ??
-                              <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-
-                          final pendingLeaves = leaveDocs.where((doc) {
-                            final status = doc
-                                .data()['status']
-                                ?.toString()
-                                .toLowerCase()
-                                .trim();
-
-                            return status == 'pending';
-                          }).length;
-
-                          final approvedLeaves = leaveDocs.where((doc) {
-                            final status = doc
-                                .data()['status']
-                                ?.toString()
-                                .toLowerCase()
-                                .trim();
-
-                            return status == 'approved';
-                          }).length;
-
-                          final rejectedLeaves = leaveDocs.where((doc) {
-                            final status = doc
-                                .data()['status']
-                                ?.toString()
-                                .toLowerCase()
-                                .trim();
-
-                            return status == 'rejected';
-                          }).length;
-
-                          final academicScore = _calculateAcademicScore(
-                            attendance: attendancePercentage,
-                            pendingAssignments: pendingAssignments,
-                            overdueAssignments: overdueAssignments,
-                            upcomingEvents: events.length,
-                            pendingLeaves: pendingLeaves,
-                          );
-
-                          final priority = _getAcademicPriority(
-                            attendance: attendancePercentage,
-                            pendingAssignments: pendingAssignments,
-                            overdueAssignments: overdueAssignments,
-                            upcomingEvents: events.length,
-                            pendingLeaves: pendingLeaves,
-                          );
-
-                          final insightMessage = _getInsightMessage(
-                            attendance: attendancePercentage,
-                            pendingAssignments: pendingAssignments,
-                            overdueAssignments: overdueAssignments,
-                            upcomingEvents: events.length,
-                            pendingLeaves: pendingLeaves,
-                          );
-
-                          return RefreshIndicator(
-                            color: primaryColor,
-                            onRefresh: () async {
-                              await Future.delayed(
-                                const Duration(milliseconds: 500),
-                              );
-                            },
-                            child: CustomScrollView(
-                              physics:
-                                  const AlwaysScrollableScrollPhysics(),
-                              slivers: [
-                                SliverToBoxAdapter(
-                                  child: _buildHeader(
-                                    studentName,
-                                    registerNumber,
-                                    department,
-                                    year,
-                                    section,
-                                  ),
-                                ),
-                                SliverPadding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    16,
-                                    16,
-                                    35,
-                                  ),
-                                  sliver: SliverList(
-                                    delegate: SliverChildListDelegate(
-                                      [
-                                        _buildSparkAIInsightCard(
-                                          academicScore: academicScore,
-                                          priority: priority,
-                                          message: insightMessage,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildSectionTitle(
-                                          'Academic Overview',
-                                          'A clear summary of your current academic activity',
-                                        ),
-                                        const SizedBox(height: 12),
-                                        _buildOverviewGrid(
-                                          attendancePercentage:
-                                              attendancePercentage,
-                                          attendanceTotal:
-                                              validAttendanceCount,
-                                          presentCount: presentCount,
-                                          absentCount: absentCount,
-                                          lateCount: lateCount,
-                                          leaveAttendanceCount:
-                                              leaveAttendanceCount,
-                                          pendingAssignments:
-                                              pendingAssignments,
-                                          overdueAssignments:
-                                              overdueAssignments,
-                                          completedAssignments:
-                                              completedAssignments,
-                                          upcomingEvents: events.length,
-                                          pendingLeaves: pendingLeaves,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildAttendanceCard(
-                                          attendancePercentage,
-                                          validAttendanceCount,
-                                          presentCount,
-                                          absentCount,
-                                          lateCount,
-                                          leaveAttendanceCount,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildAssignmentsCard(
-                                          assignments.length,
-                                          completedAssignments,
-                                          pendingAssignments,
-                                          overdueAssignments,
-                                          upcomingAssignmentList,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildEventsCard(events),
-                                        const SizedBox(height: 22),
-                                        _buildLeaveCard(
-                                          leaveDocs.length,
-                                          pendingLeaves,
-                                          approvedLeaves,
-                                          rejectedLeaves,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildSectionTitle(
-                                          'Academic Focus',
-                                          'Areas that currently need your attention',
-                                        ),
-                                        const SizedBox(height: 12),
-                                        _buildFocusCard(
-                                          attendancePercentage,
-                                          pendingAssignments,
-                                          overdueAssignments,
-                                          events.length,
-                                          pendingLeaves,
-                                        ),
-                                        const SizedBox(height: 22),
-                                        _buildDailyAdviceCard(
-                                          attendancePercentage,
-                                          pendingAssignments,
-                                          overdueAssignments,
-                                          events.length,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              );
+          TextButton.icon(
+            onPressed: () {
+              _open(const PerformanceAnalysisScreen());
             },
-          );
+            icon: const Icon(Icons.analytics_outlined),
+            label: const Text('View all performance details'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // LOCAL SMART LEARNING PRIORITIES
+  // ========================================
+
+  Widget _priorities(_AcademicData data) {
+    final attendance = data.activity.attendance.data?.overall;
+
+    final assignments = data.activity.assignments.data;
+
+    final leaves = data.leaves.data;
+
+    final tasks = <String>[];
+
+    if (attendance?.rate == null) {
+      tasks.add(
+        'Check whether your attendance records '
+        'are available and complete.',
+      );
+    } else if (attendance!.rate! < 0.75) {
+      tasks.add(
+        'Review your recorded attendance with '
+        'your mentor and confirm the actual '
+        'institutional attendance requirement.',
+      );
+    }
+
+    if (assignments == null || !assignments.submissionsAvailable) {
+      tasks.add(
+        'Check your assignment list and '
+        'submission records directly.',
+      );
+    } else {
+      final overdue = assignments.count('Overdue');
+      final pending = assignments.count('Pending');
+      final undated = assignments.count('No deadline');
+
+      if (overdue > 0) {
+        tasks.add(
+          'Review $overdue recorded overdue '
+          'assignments and contact the teacher '
+          'if needed.',
+        );
+      }
+
+      if (pending > 0) {
+        tasks.add(
+          'Schedule time for $pending pending '
+          'assignments.',
+        );
+      }
+
+      if (undated > 0) {
+        tasks.add(
+          'Confirm deadlines for $undated '
+          'unsubmitted assignments.',
+        );
+      }
+    }
+
+    if (leaves != null && leaves.pending > 0) {
+      tasks.add(
+        'Check the status of your '
+        '${leaves.pending} pending leave requests.',
+      );
+    }
+
+    tasks.add(
+      'Choose one topic, revise it and attempt '
+      'practice questions to assess your understanding.',
+    );
+
+    return _panel(
+      'Today\'s learning priorities',
+      Icons.lightbulb_outline,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ...tasks.map((task) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.arrow_right_rounded, color: _orange),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(task, style: const TextStyle(height: 1.5)),
+                  ),
+                ],
+              ),
+            );
+          }),
+
+          const Divider(),
+
+          _note(
+            'Recommendations are calculated locally. '
+            'The 75% attendance reference is a '
+            'planning flag, not an official rule.',
+          ),
+        ],
+      ),
+      color: _orange,
+    );
+  }
+
+  // ========================================
+  // LEAVE REQUEST SUMMARY
+  // ========================================
+
+  Widget _leaves(_AcademicData data) {
+    final leaves = data.leaves.data;
+
+    return _panel(
+      'Leave requests',
+      Icons.description_outlined,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (leaves == null)
+            Text(data.leaves.error ?? 'Leave records unavailable.')
+          else ...[
+            _metric('Total requests', '${leaves.total}', _purple),
+            _metric('Pending', '${leaves.pending}', _orange),
+            _metric('Approved', '${leaves.approved}', _green),
+            _metric('Rejected', '${leaves.rejected}', _red),
+
+            if (leaves.other > 0)
+              _metric('Other status', '${leaves.other}', _blue),
+          ],
+
+          const SizedBox(height: 8),
+
+          TextButton.icon(
+            onPressed: () {
+              _open(const LeaveStatusScreen());
+            },
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Open leave status'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // ACADEMIC WORKSPACE SHORTCUTS
+  // ========================================
+
+  Widget _link(
+    String title,
+    String subtitle,
+    IconData icon,
+    Widget destination,
+  ) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _purple.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: _purple),
+        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          _open(destination);
         },
       ),
     );
   }
 
-  Widget _buildHeader(
-    String studentName,
-    String registerNumber,
-    String department,
-    String year,
-    String section,
-  ) {
-    final classParts = <String>[
-      if (department.isNotEmpty) department,
-      if (year.isNotEmpty) 'Year $year',
-      if (section.isNotEmpty) 'Section $section',
-    ];
+  // ========================================
+  // COMPLETE DASHBOARD CONTENT
+  // ========================================
 
-    final classInfo =
-        classParts.isEmpty ? 'Student Profile' : classParts.join(' • ');
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 25, 20, 28),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            darkPurple,
-            primaryColor,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(32),
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(17),
-                  ),
-                  child: const Icon(
-                    Icons.auto_awesome,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Text(
-                    'SparkAI Academic Insights',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 25),
-            Text(
-              '${_getGreeting()},',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.78),
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              studentName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 13,
-                vertical: 11,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(14),
-              ),
+  Widget _content(_AcademicData data) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1000),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    classInfo,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Register No: $registerNumber',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.76),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+                  _header(data),
 
-  Widget _buildSparkAIInsightCard({
-    required int academicScore,
-    required String priority,
-    required String message,
-  }) {
-    final scoreColor = _scoreColor(academicScore);
+                  const SizedBox(height: 22),
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withValues(alpha: 0.10),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
-        border: Border.all(
-          color: primaryColor.withValues(alpha: 0.08),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: lightPurple,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Icon(
-                  Icons.psychology_alt_rounded,
-                  color: primaryColor,
-                  size: 27,
-                ),
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SparkAI Insight',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF252331),
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Your academic health at a glance',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Container(
-                width: 78,
-                height: 78,
-                decoration: BoxDecoration(
-                  color: scoreColor.withValues(alpha: 0.10),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(
-                    '$academicScore',
-                    style: TextStyle(
-                      color: scoreColor,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                    ),
+                  const Text(
+                    'Academic overview',
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                   ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+
+                  const SizedBox(height: 12),
+
+                  _overview(data),
+
+                  const SizedBox(height: 18),
+
+                  _priorities(data),
+
+                  _attendance(data),
+
+                  _assignments(data),
+
+                  _subjectActivity(data),
+
+                  _leaves(data),
+
+                  _panel(
+                    'Official marks and results',
+                    Icons.school_outlined,
                     const Text(
-                      'Academic Score',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _scoreLabel(academicScore),
-                      style: TextStyle(
-                        color: scoreColor,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    const Text(
-                      'Calculated from your current academic activity.',
-                      style: TextStyle(
-                        color: Color(0xFF777380),
-                        fontSize: 11.5,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9F8FE),
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: Color(0xFF4B4858),
-                fontSize: 13.5,
-                height: 1.55,
-              ),
-            ),
-          ),
-          const SizedBox(height: 15),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 11,
-            ),
-            decoration: BoxDecoration(
-              color: lightPurple,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.flag_rounded,
-                  color: primaryColor,
-                  size: 19,
-                ),
-                const SizedBox(width: 9),
-                const Text(
-                  'Current priority',
-                  style: TextStyle(
-                    color: Colors.grey,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    priority,
-                    style: const TextStyle(
-                      color: primaryColor,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
+                      'Official examination marks and '
+                      'CGPA are currently unavailable. '
+                      'A verified results data source '
+                      'has not been connected.',
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildSectionTitle(
-    String title,
-    String subtitle,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: Color(0xFF252331),
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: Colors.grey,
-            fontSize: 12,
-            height: 1.35,
-          ),
-        ),
-      ],
-    );
-  }
+                  const SizedBox(height: 10),
 
-  Widget _buildOverviewGrid({
-    required double attendancePercentage,
-    required int attendanceTotal,
-    required int presentCount,
-    required int absentCount,
-    required int lateCount,
-    required int leaveAttendanceCount,
-    required int pendingAssignments,
-    required int overdueAssignments,
-    required int completedAssignments,
-    required int upcomingEvents,
-    required int pendingLeaves,
-  }) {
-    return Column(
-      children: [
-        _attendanceOverviewCard(
-          attendancePercentage: attendancePercentage,
-          attendanceTotal: attendanceTotal,
-          presentCount: presentCount,
-          absentCount: absentCount,
-          lateCount: lateCount,
-          leaveAttendanceCount: leaveAttendanceCount,
-        ),
-        const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.05,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            _overviewCard(
-              icon: Icons.assignment_rounded,
-              title: 'Assignments',
-              value: '$pendingAssignments',
-              subtitle: overdueAssignments > 0
-                  ? '$overdueAssignments overdue'
-                  : '$completedAssignments completed',
-              iconColor: overdueAssignments > 0
-                  ? Colors.red
-                  : primaryColor,
-            ),
-            _overviewCard(
-              icon: Icons.event_rounded,
-              title: 'Events',
-              value: '$upcomingEvents',
-              subtitle: upcomingEvents == 0
-                  ? 'Nothing upcoming'
-                  : 'Upcoming events',
-              iconColor: Colors.orange,
-            ),
-            _overviewCard(
-              icon: Icons.description_rounded,
-              title: 'Leave',
-              value: '$pendingLeaves',
-              subtitle: pendingLeaves == 0
-                  ? 'No pending requests'
-                  : 'Awaiting review',
-              iconColor: Colors.teal,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _attendanceOverviewCard({
-    required double attendancePercentage,
-    required int attendanceTotal,
-    required int presentCount,
-    required int absentCount,
-    required int lateCount,
-    required int leaveAttendanceCount,
-  }) {
-    final color = _attendanceColor(attendancePercentage);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(
-          color: color.withValues(alpha: 0.10),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  Icons.calendar_month_rounded,
-                  color: color,
-                  size: 23,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Attendance',
-                      style: TextStyle(
-                        color: Color(0xFF302D3A),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Current attendance details',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    attendancePercentage == 0
-                        ? '--'
-                        : '${attendancePercentage.toStringAsFixed(1)}%',
-                    style: TextStyle(
-                      color: color,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                    ),
+                  const Text(
+                    'Academic workspaces',
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                   ),
-                  Text(
-                    attendanceTotal == 0
-                        ? 'No records'
-                        : '$attendanceTotal records',
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w600,
-                    ),
+
+                  const SizedBox(height: 12),
+
+                  _link(
+                    'Performance Analysis',
+                    'Detailed academic activity '
+                        'reports and improvement plans.',
+                    Icons.analytics_outlined,
+                    const PerformanceAnalysisScreen(),
                   ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: attendancePercentage == 0
-                  ? 0
-                  : (attendancePercentage / 100).clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            _attendanceStatus(
-              attendancePercentage,
-              attendanceTotal,
-            ),
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _overviewAttendanceDetail(
-                  icon: Icons.check_circle_rounded,
-                  title: 'Present',
-                  value: presentCount,
-                  color: Colors.green,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _overviewAttendanceDetail(
-                  icon: Icons.cancel_rounded,
-                  title: 'Absent',
-                  value: absentCount,
-                  color: Colors.red,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _overviewAttendanceDetail(
-                  icon: Icons.schedule_rounded,
-                  title: 'Late',
-                  value: lateCount,
-                  color: Colors.orange,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _overviewAttendanceDetail(
-                  icon: Icons.event_busy_rounded,
-                  title: 'Leave',
-                  value: leaveAttendanceCount,
-                  color: Colors.teal,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _overviewAttendanceDetail({
-    required IconData icon,
-    required String title,
-    required int value,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 10,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 17,
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            '$value',
-            style: TextStyle(
-              color: color,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _overviewCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required String subtitle,
-    required Color iconColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(
-          color: Colors.black.withValues(alpha: 0.045),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  icon,
-                  color: iconColor,
-                  size: 20,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Color(0xFF252331),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Color(0xFF34313F),
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: iconColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttendanceCard(
-    double attendancePercentage,
-    int attendanceCount,
-    int presentCount,
-    int absentCount,
-    int lateCount,
-    int leaveCount,
-  ) {
-    final color = _attendanceColor(attendancePercentage);
-
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _iconBox(
-                Icons.show_chart_rounded,
-                color,
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Attendance Health',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Detailed attendance breakdown',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                attendancePercentage == 0
-                    ? '--'
-                    : '${attendancePercentage.toStringAsFixed(1)}%',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: attendancePercentage == 0
-                  ? 0
-                  : (attendancePercentage / 100).clamp(0.0, 1.0),
-              minHeight: 11,
-              backgroundColor: Colors.grey.shade200,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _attendanceStatus(
-              attendancePercentage,
-              attendanceCount,
-            ),
-            style: TextStyle(
-              color: color,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _attendanceMiniStat(
-                  'Present',
-                  '$presentCount',
-                  Colors.green,
-                  Icons.check_circle_rounded,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _attendanceMiniStat(
-                  'Absent',
-                  '$absentCount',
-                  Colors.red,
-                  Icons.cancel_rounded,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _attendanceMiniStat(
-                  'Late',
-                  '$lateCount',
-                  Colors.orange,
-                  Icons.schedule_rounded,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _attendanceMiniStat(
-                  'Leave',
-                  '$leaveCount',
-                  Colors.teal,
-                  Icons.event_busy_rounded,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8F8FA),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Text(
-              'Total attendance records: $attendanceCount',
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _attendanceMiniStat(
-    String title,
-    String value,
-    Color color,
-    IconData icon,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 11,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 17,
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: color,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAssignmentsCard(
-    int total,
-    int completed,
-    int pending,
-    int overdue,
-    List<Map<String, dynamic>> upcomingAssignments,
-  ) {
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _iconBox(
-                Icons.assignment_rounded,
-                primaryColor,
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Assignments',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Your current assignment workload',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _countBox(
-                  'Total',
-                  '$total',
-                  Colors.blueGrey,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _countBox(
-                  'Pending',
-                  '$pending',
-                  primaryColor,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _countBox(
-                  'Done',
-                  '$completed',
-                  Colors.green,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _countBox(
-                  'Overdue',
-                  '$overdue',
-                  overdue > 0 ? Colors.red : Colors.grey,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          const Text(
-            'Upcoming Assignment Work',
-            style: TextStyle(
-              color: Color(0xFF302D3A),
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (upcomingAssignments.isEmpty)
-            _emptySmallState(
-              Icons.task_alt_rounded,
-              'No pending assignments',
-              'You are currently caught up.',
-              Colors.green,
-            )
-          else
-            Column(
-              children: [
-                for (final assignment
-                    in upcomingAssignments.take(5)) ...[
-                  _buildAssignmentItem(assignment),
-                  if (assignment != upcomingAssignments.take(5).last)
-                    Divider(
-                      height: 18,
-                      color: Colors.grey.shade200,
-                    ),
-                ],
-              ],
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAssignmentItem(
-    Map<String, dynamic> assignment,
-  ) {
-    final title = _firstAvailableString(
-      assignment,
-      ['title', 'assignmentTitle', 'name'],
-      fallback: 'Assignment',
-    );
-
-    final subject = _firstAvailableString(
-      assignment,
-      ['subjectName', 'subject', 'subjectCode'],
-      fallback: 'Academic work',
-    );
-
-    final dueDate = assignment['dueDate'] ??
-        assignment['deadline'] ??
-        assignment['dueAt'];
-
-    final expired = _isExpiredAssignment(assignment);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 10,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _iconBox(
-            expired
-                ? Icons.warning_rounded
-                : Icons.assignment_rounded,
-            expired ? Colors.red : primaryColor,
-            size: 40,
-            iconSize: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF292633),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                  _link(
+                    'Study Planner',
+                    'Organize your daily study schedule.',
+                    Icons.event_note,
+                    const StudyPlannerScreen(),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subject,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+
+                  _link(
+                    'Academic Events',
+                    'View the existing academic '
+                        'events workspace.',
+                    Icons.event_available,
+                    const _EventsPage(),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.event_rounded,
-                      size: 14,
-                      color: expired ? Colors.red : Colors.grey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      dueDate == null
-                          ? 'Due date not available'
-                          : 'Due ${_formatDate(dueDate)}',
-                      style: TextStyle(
-                        color: expired ? Colors.red : Colors.grey,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (expired)
-            _statusChip(
-              'OVERDUE',
-              Colors.red,
-            )
-          else
-            _statusChip(
-              'PENDING',
-              primaryColor,
-            ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildEventsCard(
-    List<Map<String, dynamic>> events,
-  ) {
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _iconBox(
-                Icons.event_rounded,
-                Colors.orange,
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Upcoming Events',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Academic events you should keep track of',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text(
-                  '${events.length}',
-                  style: const TextStyle(
-                    color: Colors.orange,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
+                  const SizedBox(height: 10),
+
+                  _note(
+                    'No automatic AI requests. '
+                    'Records are read-only and may '
+                    'include earlier academic terms. '
+                    'Only available UID-linked '
+                    'activity is summarized.',
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 17),
-          if (events.isEmpty)
-            _emptySmallState(
-              Icons.event_available_rounded,
-              'No upcoming events',
-              'There are no upcoming events available right now.',
-              Colors.orange,
-            )
-          else
-            Column(
-              children: [
-                for (final event in events.take(6)) ...[
-                  _buildEventItem(event),
-                  if (event != events.take(6).last)
-                    Divider(
-                      height: 18,
-                      color: Colors.grey.shade200,
-                    ),
-                ],
-              ],
-            ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildEventItem(
-    Map<String, dynamic> event,
-  ) {
-    final title = _firstAvailableString(
-      event,
-      ['title', 'eventName', 'name'],
-      fallback: 'Academic Event',
-    );
-
-    final description = _firstAvailableString(
-      event,
-      ['description', 'message', 'details'],
-      fallback: 'Academic activity',
-    );
-
-    final eventDate = event['eventDate'] ??
-        event['date'] ??
-        event['startDate'] ??
-        event['startAt'] ??
-        event['createdAt'];
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 48,
-          height: 54,
-          decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.calendar_today_rounded,
-                color: Colors.orange,
-                size: 17,
-              ),
-              const SizedBox(height: 3),
-              Text(
-                _formatShortDate(eventDate),
-                style: const TextStyle(
-                  color: Colors.orange,
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF292633),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 11.5,
-                  height: 1.35,
-                ),
-              ),
-              if (_formatTime(eventDate).isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.access_time_rounded,
-                      size: 13,
-                      color: Colors.grey,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _formatTime(eventDate),
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLeaveCard(
-    int total,
-    int pending,
-    int approved,
-    int rejected,
-  ) {
-    return _sectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _iconBox(
-                Icons.description_rounded,
-                Colors.teal,
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Leave Requests',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Current status of your leave requests',
-                      style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: _leaveStat(
-                  'Total',
-                  total,
-                  Colors.blueGrey,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _leaveStat(
-                  'Pending',
-                  pending,
-                  Colors.orange,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _leaveStat(
-                  'Approved',
-                  approved,
-                  Colors.green,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _leaveStat(
-                  'Rejected',
-                  rejected,
-                  Colors.red,
-                ),
-              ),
-            ],
-          ),
-          if (pending > 0) ...[
-            const SizedBox(height: 15),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.pending_actions_rounded,
-                    color: Colors.orange,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      '$pending leave request${pending == 1 ? '' : 's'} awaiting review.',
-                      style: const TextStyle(
-                        color: Colors.orange,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 20),
                 ],
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _leaveStat(
-    String title,
-    int value,
-    Color color,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 12,
-        horizontal: 5,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Column(
-        children: [
-          Text(
-            '$value',
-            style: TextStyle(
-              color: color,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFocusCard(
-    double attendance,
-    int pendingAssignments,
-    int overdueAssignments,
-    int upcomingEvents,
-    int pendingLeaves,
-  ) {
-    final List<_FocusItem> items = [];
+  // ========================================
+  // LOADING AND ERROR HANDLING
+  // ========================================
 
-    if (attendance > 0 && attendance < 75) {
-      items.add(
-        const _FocusItem(
-          icon: Icons.warning_rounded,
-          title: 'Attendance',
-          description:
-              'Your attendance is below the safe level. Prioritize regular class attendance.',
-          color: Colors.red,
-        ),
-      );
-    } else if (attendance > 0 && attendance < 90) {
-      items.add(
-        const _FocusItem(
-          icon: Icons.info_rounded,
-          title: 'Attendance',
-          description:
-              'Try to keep your attendance above 90% for a healthier academic record.',
-          color: Colors.orange,
-        ),
-      );
-    }
-
-    if (overdueAssignments > 0) {
-      items.add(
-        _FocusItem(
-          icon: Icons.priority_high_rounded,
-          title: 'Overdue work',
-          description:
-              '$overdueAssignments assignment${overdueAssignments == 1 ? '' : 's'} need immediate attention.',
-          color: Colors.red,
-        ),
-      );
-    } else if (pendingAssignments > 0) {
-      items.add(
-        _FocusItem(
-          icon: Icons.assignment_late_rounded,
-          title: 'Pending assignments',
-          description:
-              '$pendingAssignments assignment${pendingAssignments == 1 ? '' : 's'} currently need completion.',
-          color: primaryColor,
-        ),
-      );
-    }
-
-    if (pendingLeaves > 0) {
-      items.add(
-        _FocusItem(
-          icon: Icons.pending_actions_rounded,
-          title: 'Leave request',
-          description:
-              '$pendingLeaves leave request${pendingLeaves == 1 ? '' : 's'} awaiting review.',
-          color: Colors.teal,
-        ),
-      );
-    }
-
-    if (upcomingEvents > 0) {
-      items.add(
-        _FocusItem(
-          icon: Icons.event_available_rounded,
-          title: 'Upcoming events',
-          description:
-              '$upcomingEvents upcoming academic event${upcomingEvents == 1 ? '' : 's'} available.',
-          color: Colors.orange,
-        ),
-      );
-    }
-
-    if (items.isEmpty) {
-      items.add(
-        const _FocusItem(
-          icon: Icons.check_circle_rounded,
-          title: 'Everything looks good',
-          description:
-              'No major academic attention areas were detected right now.',
-          color: Colors.green,
-        ),
-      );
-    }
-
-    return _sectionCard(
-      child: Column(
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            _buildFocusItem(items[i]),
-            if (i != items.length - 1)
-              Divider(
-                height: 25,
-                color: Colors.grey.shade200,
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFocusItem(
-    _FocusItem item,
-  ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _iconBox(
-          item.icon,
-          item.color,
-          size: 42,
-          iconSize: 21,
-        ),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                item.title,
-                style: const TextStyle(
-                  color: Color(0xFF292633),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                item.description,
-                style: const TextStyle(
-                  color: Colors.grey,
-                  fontSize: 12,
-                  height: 1.45,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDailyAdviceCard(
-    double attendance,
-    int pendingAssignments,
-    int overdueAssignments,
-    int upcomingEvents,
-  ) {
-    String message;
-    IconData icon;
-
-    if (attendance > 0 && attendance < 75) {
-      message =
-          'Make attendance your first priority. Being present consistently will help protect your academic progress.';
-      icon = Icons.school_rounded;
-    } else if (overdueAssignments > 0) {
-      message =
-          'Start with your overdue assignment before taking on new academic work.';
-      icon = Icons.edit_note_rounded;
-    } else if (pendingAssignments > 0) {
-      message =
-          'Spend a focused study session completing one pending assignment today.';
-      icon = Icons.timer_rounded;
-    } else if (upcomingEvents > 0) {
-      message =
-          'Stay aware of your upcoming academic events while continuing your normal study routine.';
-      icon = Icons.lightbulb_rounded;
-    } else {
-      message =
-          'You are in a good position. Use some time today for revision, practice questions or learning something new.';
-      icon = Icons.auto_awesome_rounded;
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            lightPurple,
-            Colors.white,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(
-          color: primaryColor.withValues(alpha: 0.10),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _iconBox(
-            icon,
-            primaryColor,
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Today\'s Advice',
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  message,
-                  style: const TextStyle(
-                    color: Color(0xFF4B4858),
-                    fontSize: 12.5,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionCard({
-    required Widget child,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(19),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: Colors.black.withValues(alpha: 0.045),
-        ),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _iconBox(
-    IconData icon,
-    Color color, {
-    double size = 44,
-    double iconSize = 23,
-  }) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(
-        icon,
-        color: color,
-        size: iconSize,
-      ),
-    );
-  }
-
-  Widget _countBox(
-    String title,
-    String value,
-    Color color,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 11,
-        horizontal: 3,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: TextStyle(
-              color: color,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusChip(
-    String text,
-    Color color,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 7,
-        vertical: 5,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontSize: 8,
-          fontWeight: FontWeight.w900,
-        ),
-      ),
-    );
-  }
-
-  Widget _emptySmallState(
-    IconData icon,
-    String title,
-    String subtitle,
-    Color color,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            icon,
-            color: color,
-            size: 31,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.grey,
-              fontSize: 11,
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FocusItem {
-  final IconData icon;
-  final String title;
-  final String description;
-  final Color color;
-
-  const _FocusItem({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.color,
-  });
-}
-
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback? onRetry;
-
-  const _ErrorView({
-    required this.message,
-    this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _errorView() {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: const Icon(
-                Icons.error_outline_rounded,
-                color: Colors.red,
-                size: 38,
-              ),
+            const Icon(Icons.cloud_off, size: 48, color: _orange),
+            const SizedBox(height: 14),
+            const Text(
+              'Unable to load academic activity',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Check your internet connection '
+              'or student profile and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey),
             ),
             const SizedBox(height: 18),
-            const Text(
-              'Unable to load academic insights',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+            ElevatedButton.icon(
+              onPressed: _refreshing ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _purple,
+                foregroundColor: Colors.white,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: onRetry,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6B4FD3),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 12,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Try Again'),
-              ),
-            ],
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _background,
+
+      appBar: AppBar(
+        title: const Text('Academic Dashboard'),
+        backgroundColor: _purple,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          IconButton(
+            onPressed: _refreshing ? null : _refresh,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh academic records',
+          ),
+        ],
+      ),
+
+      body: SafeArea(
+        child: FutureBuilder<_AcademicData>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (FirebaseAuth.instance.currentUser?.uid != widget.uid) {
+              return const Center(
+                child: Text('Account changed. Reopen this screen.'),
+              );
+            }
+
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(color: _purple),
+                    SizedBox(height: 18),
+                    Text('Loading academic records...'),
+                  ],
+                ),
+              );
+            }
+
+            if (snapshot.hasError || !snapshot.hasData) {
+              return _errorView();
+            }
+
+            return _content(snapshot.data!);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// EXISTING EVENTS WORKSPACE WRAPPER
+// ==========================================
+
+class _EventsPage extends StatelessWidget {
+  const _EventsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Academic Events'),
+        backgroundColor: _purple,
+        foregroundColor: Colors.white,
+      ),
+      body: const SafeArea(child: EventsScreen()),
     );
   }
 }
