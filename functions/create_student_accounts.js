@@ -285,7 +285,12 @@ function normalizeClassInformation(
         department,
       );
 
-    if (derivedSection) {
+    // Preserve an explicitly entered Section so a mismatch is rejected
+    // during validation rather than silently corrected.
+    if (
+      derivedSection &&
+      (!normalizedSection || normalizedSection === normalizedClassName)
+    ) {
       normalizedSection =
         derivedSection;
     }
@@ -553,6 +558,21 @@ function validateStudent(student) {
     errors.push(
       "Class Name is missing",
     );
+  } else {
+    const className = normalizeClassValue(student.className);
+    const department = normalizeClassValue(student.department);
+    const section = normalizeClassValue(student.section);
+    const batch = className.substring(0, 2);
+    if (
+      !/^[0-9]{2}$/.test(batch) ||
+      !/^[A-Z][A-Z0-9]*$/.test(department) ||
+      !/^[A-Z][A-Z0-9]*$/.test(section) ||
+      className !== `${batch}${department}${section}`
+    ) {
+      errors.push(
+        "Class Name must equal two-digit Batch + Department + Section (example: 25CSEB2)",
+      );
+    }
   }
 
   if (!student.parentPhone) {
@@ -860,6 +880,18 @@ async function createOrUpdateClass(
       className,
       department,
     );
+
+  // Fail closed if class creation is called outside the Excel row validator.
+  if (
+    !/^[0-9]{2}$/.test(batch) ||
+    !/^[A-Z][A-Z0-9]*$/.test(department) ||
+    !/^[A-Z][A-Z0-9]*$/.test(section) ||
+    className !== `${batch}${department}${section}`
+  ) {
+    throw new Error(
+      `Class ${className} does not match Batch + Department + Section.`,
+    );
+  }
 
   const classRef =
     db

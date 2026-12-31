@@ -16,7 +16,7 @@ class AttendanceTotals {
     this.leave = 0,
   });
   int get total => present + late + absent + leave;
-  double? get rate => total == 0 ? null : (present + late) / total;
+  double? get rate => total == 0 ? null : present / total;
   AttendanceTotals add(String status) => AttendanceTotals(
     present: present + (status == 'present' ? 1 : 0),
     late: late + (status == 'late' ? 1 : 0),
@@ -33,7 +33,26 @@ class AttendanceAnalysis {
   int undated = 0;
 }
 
+class AssignmentReceipt {
+  final DateTime? submittedAt;
+  final String marks, remarks, pdfName;
+  final String id;
+  final int pdfSize;
+  const AssignmentReceipt(
+    this.submittedAt,
+    this.marks,
+    this.remarks,
+    this.pdfName, {
+    this.id = '',
+    this.pdfSize = 0,
+  });
+}
+
 class AssignmentActivity {
+  final String id, description, teacherName, pdfName, pdfUrl;
+  final int pdfSize, submissionVersion;
+  final int? maxMarks;
+  final List<AssignmentReceipt> receipts;
   final String title, subject;
   final DateTime? due;
   final bool? submitted;
@@ -43,8 +62,17 @@ class AssignmentActivity {
     this.subject,
     this.due,
     this.submitted,
-    this.asOf,
-  );
+    this.asOf, {
+    this.id = '',
+    this.description = '',
+    this.teacherName = '',
+    this.pdfName = '',
+    this.pdfUrl = '',
+    this.pdfSize = 0,
+    this.submissionVersion = 0,
+    this.maxMarks,
+    this.receipts = const [],
+  });
   String get status {
     if (submitted == null) return 'Unknown';
     if (submitted!) return 'Submitted';
@@ -153,9 +181,17 @@ class PerformanceAnalysisService {
     final records = await _get(
       _db.collection('attendance').where('studentUid', isEqualTo: uid),
     );
+    return summarizeAttendance(uid, records.docs);
+  }
+
+  static AttendanceAnalysis summarizeAttendance(
+    String uid,
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> records,
+  ) {
     final result = AttendanceAnalysis();
     final seen = <String>{};
-    for (final doc in records.docs) {
+
+    for (final doc in records) {
       final data = doc.data();
       final session = _text(data['sessionId']);
       final status = _text(data['status']).toLowerCase();
@@ -181,40 +217,32 @@ class PerformanceAnalysisService {
     return result;
   }
 
+  static Future<PerformanceSource<AssignmentAnalysis>> loadHomeAssignments(
+    String uid,
+    Map<String, dynamic> classScope,
+  ) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('Account changed.');
+    }
+    final result = await _read(() => _assignments(uid, classScope));
+    if (FirebaseAuth.instance.currentUser?.uid != uid) {
+      throw StateError('Account changed.');
+    }
+    return result;
+  }
+
   static Future<AssignmentAnalysis> _assignments(
     String uid,
     Map<String, dynamic> profile,
   ) async {
     final className = _text(profile['className']);
-    final department = _text(profile['department']);
-    final year = _text(profile['year']);
-    final section = _text(profile['section']);
-    final docs = <String, Map<String, dynamic>>{};
-    final collection = _db.collection('assignments');
-    if (className.isEmpty &&
-        (department.isEmpty || year.isEmpty || section.isEmpty)) {
+    if (className.isEmpty) {
       throw StateError('Class scope unavailable.');
     }
-    if (className.isNotEmpty) {
-      final result = await _get(
-        collection.where('className', isEqualTo: profile['className']),
-      );
-      for (final doc in result.docs) {
-        docs[doc.id] = doc.data();
-      }
-    }
-    if (department.isNotEmpty && year.isNotEmpty && section.isNotEmpty) {
-      final result = await _get(
-        collection
-            .where('department', isEqualTo: profile['department'])
-            .where('year', isEqualTo: profile['year'])
-            .where('section', isEqualTo: profile['section']),
-      );
-      for (final doc in result.docs) {
-        final target = _text(doc.data()['className']);
-        if (target.isEmpty || target == className) docs[doc.id] = doc.data();
-      }
-    }
+    final result = await _get(
+      _db.collection('assignments').where('className', isEqualTo: className),
+    );
+    final docs = {for (final doc in result.docs) doc.id: doc.data()};
     final submissions = await _read(
       () => _get(
         _db
@@ -223,11 +251,26 @@ class PerformanceAnalysisService {
       ),
     );
     final submitted = <String>{};
+    final receiptMap = <String, List<AssignmentReceipt>>{};
     for (final doc
         in submissions.data?.docs ??
             <QueryDocumentSnapshot<Map<String, dynamic>>>[]) {
       if (_text(doc.data()['studentUid']) == uid) {
-        submitted.add(_text(doc.data()['assignmentId']));
+        final data = doc.data();
+        final id = _text(data['assignmentId']);
+        submitted.add(id);
+        receiptMap
+            .putIfAbsent(id, () => [])
+            .add(
+              AssignmentReceipt(
+                _date(data['submittedAt']),
+                _text(data['marks']),
+                _text(data['remarks']),
+                _text(data['pdfName']),
+                id: doc.id,
+                pdfSize: data['pdfSize'] is int ? data['pdfSize'] as int : 0,
+              ),
+            );
       }
     }
     final asOf = DateTime.now();
@@ -242,6 +285,19 @@ class PerformanceAnalysisService {
             _date(data['dueAt']),
         submissions.data == null ? null : submitted.contains(entry.key),
         asOf,
+        id: entry.key,
+        description: _text(data['description']),
+        teacherName: _text(data['teacherName']),
+        pdfName: _text(data['pdfName']),
+        pdfUrl: _text(data['pdfUrl']),
+        pdfSize: data['pdfSize'] is int ? data['pdfSize'] as int : 0,
+        submissionVersion: data['submissionVersion'] is int
+            ? data['submissionVersion'] as int
+            : 0,
+        maxMarks: data['maxMarks'] is int ? data['maxMarks'] as int : null,
+        receipts: List<AssignmentReceipt>.unmodifiable(
+          receiptMap[entry.key] ?? const <AssignmentReceipt>[],
+        ),
       );
     }).toList();
     items.sort(

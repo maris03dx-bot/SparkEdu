@@ -54,36 +54,31 @@ class _AssociateDeanTeachersScreenState
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text(snapshot.error.toString()),
-                  );
+                  return Center(child: Text(snapshot.error.toString()));
                 }
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 final teachers = snapshot.data!.docs.where((doc) {
-                  final data =
-                      doc.data() as Map<String, dynamic>;
+                  final data = doc.data() as Map<String, dynamic>;
 
-                  final name =
-                      (data["name"] ?? "").toString().toLowerCase();
+                  final name = (data["name"] ?? "").toString().toLowerCase();
 
-                  final email =
-                      (data["email"] ?? "").toString().toLowerCase();
+                  final email = (data["email"] ?? "").toString().toLowerCase();
 
-                  final department =
-                      (data["department"] ?? "")
-                          .toString()
-                          .toLowerCase();
+                  final department = (data["department"] ?? "")
+                      .toString()
+                      .toLowerCase();
 
                   return name.contains(search) ||
                       email.contains(search) ||
-                      department.contains(search);
+                      department.contains(search) ||
+                      (data["employeeId"] ?? "")
+                          .toString()
+                          .toLowerCase()
+                          .contains(search);
                 }).toList();
 
                 if (teachers.isEmpty) {
@@ -96,12 +91,10 @@ class _AssociateDeanTeachersScreenState
                 }
 
                 return ListView.builder(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 15),
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
                   itemCount: teachers.length,
                   itemBuilder: (context, index) {
-                    final data =
-                        teachers[index].data() as Map<String, dynamic>;
+                    final data = teachers[index].data() as Map<String, dynamic>;
 
                     return Card(
                       elevation: 4,
@@ -110,19 +103,14 @@ class _AssociateDeanTeachersScreenState
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
                         leading: CircleAvatar(
                           radius: 28,
-                          backgroundColor:
-                              Colors.orange.shade100,
-                          child: const Icon(
-                            Icons.person,
-                            color: Colors.orange,
-                          ),
+                          backgroundColor: Colors.orange.shade100,
+                          child: const Icon(Icons.person, color: Colors.orange),
                         ),
                         title: Text(
                           data["name"] ?? "No Name",
@@ -132,32 +120,30 @@ class _AssociateDeanTeachersScreenState
                           ),
                         ),
                         subtitle: Padding(
-                          padding:
-                              const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.only(top: 8),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              Text("Email : ${data["email"] ?? "N/A"}"),
                               Text(
-                                  "Email : ${data["email"] ?? "N/A"}"),
+                                "Department : ${data["department"] ?? "N/A"}",
+                              ),
                               Text(
-                                  "Department : ${data["department"] ?? "N/A"}"),
-                              Text(
-                                  "Subject : ${data["subject"] ?? "Not Assigned"}"),
+                                "Employee ID : ${data["employeeId"] ?? "N/A"}",
+                              ),
                             ],
                           ),
                         ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 18,
-                        ),
+                        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  DeanTeacherDetailScreen(
-                                teacherData: data,
+                              builder: (_) => DeanTeacherDetailScreen(
+                                teacherData: {
+                                  ...data,
+                                  "uid": teachers[index].id,
+                                },
                               ),
                             ),
                           );

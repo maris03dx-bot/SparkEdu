@@ -1,171 +1,85 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../services/chat_service.dart';
+import 'mentor_students_screen.dart';
+import '../shared/mentor_private_chat.dart';
+import 'mentor_teaching_portfolio.dart';
+import 'mentor_spark_ai_alerts_screen.dart';
+import 'mentor_event_requests_screen.dart';
+import 'mentor_leave_screen.dart';
 
-class MentorChatScreen extends StatefulWidget {
+class MentorChatScreen extends StatelessWidget {
   const MentorChatScreen({super.key});
-
   @override
-  State<MentorChatScreen> createState() => _MentorChatScreenState();
-}
-
-class _MentorChatScreenState extends State<MentorChatScreen> {
-  final ChatService chatService = ChatService();
-  final TextEditingController messageController = TextEditingController();
-
-  // Demo IDs
-  final String mentorId = "mentor001";
-  final String studentId = "student001";
-
-  @override
-  void dispose() {
-    messageController.dispose();
-    super.dispose();
-  }
-
-  Future<void> sendMessage() async {
-    final text = messageController.text.trim();
-
-    if (text.isEmpty) return;
-
-    messageController.clear();
-
-    await chatService.sendMessage(
-      senderId: mentorId,
-      senderName: "Mentor",
-      receiverId: studentId,
-      message: text,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Mentor Chat"),
-        backgroundColor: Colors.blue,
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: chatService.getMessages(
-                mentorId,
-                studentId,
-              ),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return const Center(
-                    child: Text("Something went wrong"),
-                  );
-                }
-
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
-
-                final messages = snapshot.data!.docs;
-
-                if (messages.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      "No messages yet",
-                      style: TextStyle(fontSize: 18),
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  reverse: true,
-                  padding: const EdgeInsets.all(10),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final data =
-                        messages[index].data() as Map<String, dynamic>;
-
-                    final bool isMe =
-                        data["senderId"] == mentorId;
-
-                    return Align(
-                      alignment: isMe
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin:
-                            const EdgeInsets.symmetric(vertical: 5),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: isMe
-                              ? Colors.blue
-                              : Colors.grey.shade300,
-                          borderRadius:
-                              BorderRadius.circular(15),
-                        ),
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              data["senderName"] ?? "",
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: isMe
-                                    ? Colors.white
-                                    : Colors.black,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              data["message"] ?? "",
-                              style: TextStyle(
-                                color: isMe
-                                    ? Colors.white
-                                    : Colors.black,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: messageController,
-                      decoration: const InputDecoration(
-                        hintText: "Type message...",
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  CircleAvatar(
-                    backgroundColor: Colors.blue,
-                    child: IconButton(
-                      onPressed: sendMessage,
-                      icon: const Icon(
-                        Icons.send,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFEFF3F5),
+    appBar: AppBar(
+      title: const Text('Communication & support'),
+      backgroundColor: const Color(0xFF385C70),
+      foregroundColor: Colors.white,
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Your academic contacts',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Use current class assignments and existing request workflows.',
+        ),
+        const SizedBox(height: 16),
+        _link(
+          context,
+          Icons.chat_bubble_outline,
+          'Private student messages',
+          const MentorPrivateChat(mentor: true),
+        ),
+        _link(
+          context,
+          Icons.people,
+          'Student directory',
+          const MentorStudentsScreen(),
+        ),
+        _link(
+          context,
+          Icons.menu_book,
+          'Teaching assignments',
+          const MentorTeachingPortfolio(),
+        ),
+        _link(
+          context,
+          Icons.notifications_active,
+          'SparkAI doubt alerts',
+          const MentorSparkAIDoubtAlertsScreen(),
+        ),
+        _link(
+          context,
+          Icons.event,
+          'Event requests',
+          const MentorEventRequestsScreen(),
+        ),
+        _link(
+          context,
+          Icons.assignment,
+          'Leave requests',
+          const MentorLeaveScreen(),
+        ),
+      ],
+    ),
+  );
+  Widget _link(
+    BuildContext context,
+    IconData icon,
+    String label,
+    Widget page,
+  ) => Card(
+    child: ListTile(
+      leading: Icon(icon, color: const Color(0xFF385C70)),
+      title: Text(label),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => page)),
+    ),
+  );
 }

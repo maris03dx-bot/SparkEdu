@@ -1,3 +1,4 @@
+import '../../services/direct_message_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,8 +14,7 @@ class TeacherChatScreen extends StatefulWidget {
   });
 
   @override
-  State<TeacherChatScreen> createState() =>
-      _TeacherChatScreenState();
+  State<TeacherChatScreen> createState() => _TeacherChatScreenState();
 }
 
 // ============================================================
@@ -41,14 +41,11 @@ class _LocalMessage {
 // ============================================================
 
 class _TeacherChatScreenState extends State<TeacherChatScreen> {
-  final TextEditingController messageController =
-      TextEditingController();
+  final TextEditingController messageController = TextEditingController();
 
-  final FirebaseFirestore firestore =
-      FirebaseFirestore.instance;
+  final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-  final FirebaseAuth auth =
-      FirebaseAuth.instance;
+  final FirebaseAuth auth = FirebaseAuth.instance;
 
   bool sending = false;
 
@@ -81,16 +78,11 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
     final year = dateTime.year.toString();
 
-    final hour = dateTime.hour % 12 == 0
-        ? 12
-        : dateTime.hour % 12;
+    final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
 
-    final minute =
-        dateTime.minute.toString().padLeft(2, '0');
+    final minute = dateTime.minute.toString().padLeft(2, '0');
 
-    final period = dateTime.hour >= 12
-        ? 'PM'
-        : 'AM';
+    final period = dateTime.hour >= 12 ? 'PM' : 'AM';
 
     return '$day/$month/$year • $hour:$minute $period';
   }
@@ -112,10 +104,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
     final studentId = widget.otherUserId;
 
-    final chatId = getChatId(
-      teacherId,
-      studentId,
-    );
+    final chatId = getChatId(teacherId, studentId);
 
     // --------------------------------------------------------
     // CREATE MESSAGE REFERENCE
@@ -146,49 +135,11 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     messageController.clear();
 
     try {
-      // ======================================================
-      // CREATE / UPDATE CHAT DOCUMENT
-      // ======================================================
-
-      await firestore
-          .collection('direct_chats')
-          .doc(chatId)
-          .set(
-        {
-          'studentId': studentId,
-          'teacherId': teacherId,
-          'lastMessage': text,
-          'lastMessageTime':
-              FieldValue.serverTimestamp(),
-          'updatedAt':
-              FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
+      await DirectMessageService.send(
+        otherUid: widget.otherUserId,
+        text: text,
+        messageRef: messageRef,
       );
-
-      // ======================================================
-      // SAVE MESSAGE
-      // ======================================================
-
-      await messageRef.set(
-        {
-          'senderId': teacherId,
-          'receiverId': studentId,
-          'message': text,
-          'timestamp':
-              FieldValue.serverTimestamp(),
-
-          // Successfully saved in Firestore.
-          'status': 'sent',
-
-          // Student has not seen it yet.
-          'seen': false,
-        },
-      );
-
-      // ======================================================
-      // MESSAGE SUCCESSFULLY SENT
-      // ======================================================
 
       if (mounted) {
         setState(() {
@@ -207,9 +158,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Message not sent. Check your internet connection.',
-            ),
+            content: Text('Message not sent. Check your internet connection.'),
           ),
         );
       }
@@ -246,8 +195,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     final unreadMessages = messages.where((doc) {
       final data = doc.data();
 
-      final receiverId =
-          data['receiverId']?.toString() ?? '';
+      final receiverId = data['receiverId']?.toString() ?? '';
 
       final seen = data['seen'] == true;
 
@@ -264,21 +212,15 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
       final batch = firestore.batch();
 
       for (final doc in unreadMessages) {
-        batch.update(
-          doc.reference,
-          {
-            'seen': true,
-            'seenAt':
-                FieldValue.serverTimestamp(),
-          },
-        );
+        batch.update(doc.reference, {
+          'seen': true,
+          'seenAt': FieldValue.serverTimestamp(),
+        });
       }
 
       await batch.commit();
     } catch (e) {
-      debugPrint(
-        'Failed to mark messages as seen: $e',
-      );
+      debugPrint('Failed to mark messages as seen: $e');
     } finally {
       markingSeen = false;
     }
@@ -288,9 +230,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
   // GET MESSAGE TIME
   // ==========================================================
 
-  DateTime getMessageTime(
-    Map<String, dynamic> data,
-  ) {
+  DateTime getMessageTime(Map<String, dynamic> data) {
     final timestamp = data['timestamp'];
 
     if (timestamp is Timestamp) {
@@ -319,13 +259,8 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     // Message is still sending or failed.
     // --------------------------------------------------------
 
-    if (status == 'sending' ||
-        status == 'failed') {
-      return const Icon(
-        Icons.check,
-        size: 16,
-        color: Colors.white70,
-      );
+    if (status == 'sending' || status == 'failed') {
+      return const Icon(Icons.check, size: 16, color: Colors.white70);
     }
 
     // --------------------------------------------------------
@@ -334,11 +269,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     // --------------------------------------------------------
 
     if (seen) {
-      return const Icon(
-        Icons.done_all,
-        size: 17,
-        color: Colors.yellow,
-      );
+      return const Icon(Icons.done_all, size: 17, color: Colors.yellow);
     }
 
     // --------------------------------------------------------
@@ -346,11 +277,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     // Message successfully reached Firestore.
     // --------------------------------------------------------
 
-    return const Icon(
-      Icons.done_all,
-      size: 17,
-      color: Colors.white,
-    );
+    return const Icon(Icons.done_all, size: 17, color: Colors.white);
   }
 
   // ==========================================================
@@ -366,23 +293,14 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
     // --------------------------------------------------------
 
     if (currentUser == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text(
-            'User not logged in',
-          ),
-        ),
-      );
+      return const Scaffold(body: Center(child: Text('User not logged in')));
     }
 
     // --------------------------------------------------------
     // SAME CHAT ID
     // --------------------------------------------------------
 
-    final chatId = getChatId(
-      currentUser.uid,
-      widget.otherUserId,
-    );
+    final chatId = getChatId(currentUser.uid, widget.otherUserId);
 
     // --------------------------------------------------------
     // FIRESTORE MESSAGE STREAM
@@ -392,10 +310,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
         .collection('direct_chats')
         .doc(chatId)
         .collection('messages')
-        .orderBy(
-          'timestamp',
-          descending: false,
-        )
+        .orderBy('timestamp', descending: false)
         .snapshots();
 
     // ========================================================
@@ -404,9 +319,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.otherUserName,
-        ),
+        title: Text(widget.otherUserName),
         centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
@@ -420,27 +333,18 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 10,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: Colors.blue.shade50,
             child: const Row(
               children: [
-                Icon(
-                  Icons.lock_outline,
-                  color: Colors.blue,
-                  size: 22,
-                ),
+                Icon(Icons.lock_outline, color: Colors.blue, size: 22),
 
                 SizedBox(width: 10),
 
                 Expanded(
                   child: Text(
                     'Private conversation between teacher and student.',
-                    style: TextStyle(
-                      fontSize: 14,
-                    ),
+                    style: TextStyle(fontSize: 14),
                   ),
                 ),
               ],
@@ -450,10 +354,8 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
           // ==================================================
           // MESSAGES
           // ==================================================
-
           Expanded(
-            child: StreamBuilder<
-                QuerySnapshot<Map<String, dynamic>>>(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: messagesStream,
 
               builder: (context, snapshot) {
@@ -477,11 +379,8 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 // LOADING
                 // ------------------------------------------------
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 // ------------------------------------------------
@@ -490,16 +389,13 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
                 final messages =
                     snapshot.data?.docs ??
-                        <
-                            QueryDocumentSnapshot<
-                                Map<String, dynamic>>>[];
+                    <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
                 // ------------------------------------------------
                 // MARK STUDENT MESSAGES AS SEEN
                 // ------------------------------------------------
 
-                WidgetsBinding.instance
-                    .addPostFrameCallback((_) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (mounted) {
                     markMessagesAsSeen(messages);
                   }
@@ -509,19 +405,15 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 // FIRESTORE MESSAGE IDS
                 // ------------------------------------------------
 
-                final firestoreMessageIds =
-                    messages
-                        .map(
-                          (doc) => doc.id,
-                        )
-                        .toSet();
+                final firestoreMessageIds = messages
+                    .map((doc) => doc.id)
+                    .toSet();
 
                 // =================================================
                 // DISPLAY LIST
                 // =================================================
 
-                final List<Map<String, dynamic>>
-                    displayItems = [];
+                final List<Map<String, dynamic>> displayItems = [];
 
                 // ------------------------------------------------
                 // ADD FIRESTORE MESSAGES
@@ -530,28 +422,21 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 for (final doc in messages) {
                   final data = doc.data();
 
-                  displayItems.add(
-                    {
-                      'id': doc.id,
+                  displayItems.add({
+                    'id': doc.id,
 
-                      'message':
-                          data['message'] ?? '',
+                    'message': data['message'] ?? '',
 
-                      'senderId':
-                          data['senderId'] ?? '',
+                    'senderId': data['senderId'] ?? '',
 
-                      'seen':
-                          data['seen'] == true,
+                    'seen': data['seen'] == true,
 
-                      'status':
-                          data['status'] ?? 'sent',
+                    'status': data['status'] ?? 'sent',
 
-                      'time':
-                          getMessageTime(data),
+                    'time': getMessageTime(data),
 
-                      'local': false,
-                    },
-                  );
+                    'local': false,
+                  });
                 }
 
                 // ------------------------------------------------
@@ -559,29 +444,22 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 // ------------------------------------------------
 
                 for (final local in localMessages) {
-                  if (!firestoreMessageIds
-                      .contains(local.id)) {
-                    displayItems.add(
-                      {
-                        'id': local.id,
+                  if (!firestoreMessageIds.contains(local.id)) {
+                    displayItems.add({
+                      'id': local.id,
 
-                        'message':
-                            local.message,
+                      'message': local.message,
 
-                        'senderId':
-                            currentUser.uid,
+                      'senderId': currentUser.uid,
 
-                        'seen': false,
+                      'seen': false,
 
-                        'status':
-                            local.status,
+                      'status': local.status,
 
-                        'time':
-                            local.time,
+                      'time': local.time,
 
-                        'local': true,
-                      },
-                    );
+                      'local': true,
+                    });
                   }
                 }
 
@@ -589,17 +467,13 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 // SORT BY TIME
                 // ------------------------------------------------
 
-                displayItems.sort(
-                  (a, b) {
-                    final DateTime aTime =
-                        a['time'] as DateTime;
+                displayItems.sort((a, b) {
+                  final DateTime aTime = a['time'] as DateTime;
 
-                    final DateTime bTime =
-                        b['time'] as DateTime;
+                  final DateTime bTime = b['time'] as DateTime;
 
-                    return aTime.compareTo(bTime);
-                  },
-                );
+                  return aTime.compareTo(bTime);
+                });
 
                 // ------------------------------------------------
                 // EMPTY CHAT
@@ -609,10 +483,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                   return const Center(
                     child: Text(
                       'Start a conversation',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey,
-                      ),
+                      style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
                   );
                 }
@@ -622,38 +493,24 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                 // =================================================
 
                 return ListView.builder(
-                  padding:
-                      const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(12),
 
-                  itemCount:
-                      displayItems.length,
+                  itemCount: displayItems.length,
 
-                  itemBuilder:
-                      (context, index) {
-                    final data =
-                        displayItems[index];
+                  itemBuilder: (context, index) {
+                    final data = displayItems[index];
 
-                    final String message =
-                        data['message']
-                            .toString();
+                    final String message = data['message'].toString();
 
-                    final String senderId =
-                        data['senderId']
-                            .toString();
+                    final String senderId = data['senderId'].toString();
 
-                    final bool isMe =
-                        senderId ==
-                            currentUser.uid;
+                    final bool isMe = senderId == currentUser.uid;
 
-                    final bool seen =
-                        data['seen'] == true;
+                    final bool seen = data['seen'] == true;
 
-                    final String status =
-                        data['status']
-                            .toString();
+                    final String status = data['status'].toString();
 
-                    final DateTime messageTime =
-                        data['time'] as DateTime;
+                    final DateTime messageTime = data['time'] as DateTime;
 
                     // =================================================
                     // MESSAGE BUBBLE
@@ -665,47 +522,24 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                           : Alignment.centerLeft,
 
                       child: Container(
-                        constraints:
-                            BoxConstraints(
-                          maxWidth:
-                              MediaQuery.of(context)
-                                      .size
-                                      .width *
-                                  0.82,
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.82,
                         ),
 
-                        margin:
-                            const EdgeInsets.only(
-                          bottom: 10,
-                        ),
+                        margin: const EdgeInsets.only(bottom: 10),
 
-                        padding:
-                            const EdgeInsets.fromLTRB(
-                          16,
-                          11,
-                          12,
-                          8,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 11, 12, 8),
 
-                        decoration:
-                            BoxDecoration(
+                        decoration: BoxDecoration(
                           color: isMe
-                              ? const Color(
-                                  0xFF2196F3,
-                                )
-                              : Colors
-                                  .grey
-                                  .shade300,
+                              ? const Color(0xFF2196F3)
+                              : Colors.grey.shade300,
 
-                          borderRadius:
-                              BorderRadius.circular(
-                            18,
-                          ),
+                          borderRadius: BorderRadius.circular(18),
                         ),
 
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.end,
+                          crossAxisAlignment: CrossAxisAlignment.end,
 
                           children: [
                             // =====================================
@@ -713,37 +547,28 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                             // =====================================
 
                             Align(
-                              alignment:
-                                  Alignment.centerLeft,
+                              alignment: Alignment.centerLeft,
 
                               child: Text(
                                 message,
                                 style: TextStyle(
-                                  color: isMe
-                                      ? Colors.white
-                                      : Colors.black87,
+                                  color: isMe ? Colors.white : Colors.black87,
                                   fontSize: 16,
                                 ),
                               ),
                             ),
 
-                            const SizedBox(
-                              height: 5,
-                            ),
+                            const SizedBox(height: 5),
 
                             // =====================================
                             // DATE + TIME + TICKS
                             // =====================================
-
                             Row(
-                              mainAxisSize:
-                                  MainAxisSize.min,
+                              mainAxisSize: MainAxisSize.min,
 
                               children: [
                                 Text(
-                                  formatDateTime(
-                                    messageTime,
-                                  ),
+                                  formatDateTime(messageTime),
                                   style: TextStyle(
                                     color: isMe
                                         ? Colors.white70
@@ -753,9 +578,7 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                                 ),
 
                                 if (isMe) ...[
-                                  const SizedBox(
-                                    width: 5,
-                                  ),
+                                  const SizedBox(width: 5),
 
                                   messageTicks(
                                     isMe: isMe,
@@ -778,14 +601,9 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
           // ==================================================
           // MESSAGE INPUT
           // ==================================================
-
           SafeArea(
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
 
               child: Row(
                 children: [
@@ -795,11 +613,9 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
 
                   Expanded(
                     child: TextField(
-                      controller:
-                          messageController,
+                      controller: messageController,
 
-                      textInputAction:
-                          TextInputAction.send,
+                      textInputAction: TextInputAction.send,
 
                       minLines: 1,
                       maxLines: 4,
@@ -810,22 +626,14 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                         }
                       },
 
-                      decoration:
-                          InputDecoration(
-                        hintText:
-                            'Type a message...',
+                      decoration: InputDecoration(
+                        hintText: 'Type a message...',
 
-                        border:
-                            OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(
-                            25,
-                          ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(25),
                         ),
 
-                        contentPadding:
-                            const EdgeInsets
-                                .symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
@@ -833,39 +641,27 @@ class _TeacherChatScreenState extends State<TeacherChatScreen> {
                     ),
                   ),
 
-                  const SizedBox(
-                    width: 8,
-                  ),
+                  const SizedBox(width: 8),
 
                   // ============================================
                   // SEND BUTTON
                   // ============================================
-
                   CircleAvatar(
-                    backgroundColor:
-                        const Color(0xFF2196F3),
+                    backgroundColor: const Color(0xFF2196F3),
 
                     child: IconButton(
                       icon: sending
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child:
-                                  CircularProgressIndicator(
-                                color:
-                                    Colors.white,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Icon(
-                              Icons.send,
-                              color:
-                                  Colors.white,
-                            ),
+                          : const Icon(Icons.send, color: Colors.white),
 
-                      onPressed: sending
-                          ? null
-                          : sendMessage,
+                      onPressed: sending ? null : sendMessage,
                     ),
                   ),
                 ],

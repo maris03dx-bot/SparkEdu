@@ -1,133 +1,104 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../services/performance_analysis_service.dart';
+import 'mentor_class_scope.dart';
 
 class MentorAttendanceScreen extends StatelessWidget {
   final Map<String, dynamic> studentData;
+  const MentorAttendanceScreen({super.key, required this.studentData});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Student attendance')),
+    body: MentorClassScope(
+      fixedClass: mentorText(studentData['className']),
+      builder: (context, classId) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [MentorAttendanceSummary(studentData: studentData)],
+      ),
+    ),
+  );
+}
 
-  const MentorAttendanceScreen({
-    super.key,
-    required this.studentData,
-  });
+class MentorAttendanceSummary extends StatefulWidget {
+  final Map<String, dynamic> studentData;
+  const MentorAttendanceSummary({super.key, required this.studentData});
+  @override
+  State<MentorAttendanceSummary> createState() =>
+      _MentorAttendanceSummaryState();
+}
 
+class _MentorAttendanceSummaryState extends State<MentorAttendanceSummary> {
+  late final uid = mentorText(widget.studentData['uid']);
+  late final classId = mentorText(widget.studentData['className']);
+  late final records = FirebaseFirestore.instance
+      .collection('attendance')
+      .where('studentUid', isEqualTo: uid)
+      .where('className', isEqualTo: classId)
+      .snapshots();
+  String percent(AttendanceTotals t) =>
+      t.rate == null ? 'No records' : '${(t.rate! * 100).toStringAsFixed(1)}%';
   @override
   Widget build(BuildContext context) {
-    final String studentId = studentData["rollNo"] ?? "";
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text("${studentData["name"]}'s Attendance"),
-        centerTitle: true,
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("attendance")
-            .where("studentId", isEqualTo: studentId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(snapshot.error.toString()),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          final docs = snapshot.data?.docs ?? [];
-
-          if (docs.isEmpty) {
-            return const Center(
-              child: Text(
-                "No attendance records found",
-                style: TextStyle(fontSize: 18),
-              ),
-            );
-          }
-
-          int totalPresent = 0;
-          int totalClasses = 0;
-
-          for (var doc in docs) {
-            final data = doc.data() as Map<String, dynamic>;
-
-            totalPresent += (data["present"] ?? 0) as int;
-            totalClasses += (data["total"] ?? 0) as int;
-          }
-
-          final percentage = totalClasses == 0
-              ? 0
-              : (totalPresent / totalClasses) * 100;
-
-          return Padding(
+    if (uid.isEmpty || classId.isEmpty) {
+      return const Text('Student UID or class unavailable.');
+    }
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: records,
+      builder: (context, s) {
+        if (s.hasError) {
+          return const Text('Attendance unavailable.');
+        }
+        if (!s.hasData) {
+          return const LinearProgressIndicator();
+        }
+        final analysis = PerformanceAnalysisService.summarizeAttendance(
+          uid,
+          s.data!.docs,
+        );
+        final t = analysis.overall;
+        return Card(
+          child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Card(
-                  elevation: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.fact_check,
-                          size: 60,
-                          color: Colors.green,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          "${percentage.toStringAsFixed(1)} %",
-                          style: const TextStyle(
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const Text(
-                          "Overall Attendance",
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ],
-                    ),
+                Text(
+                  percent(t),
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF9B4936),
                   ),
                 ),
-
-                const SizedBox(height: 20),
-
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: docs.length,
-                    itemBuilder: (context, index) {
-                      final data =
-                          docs[index].data() as Map<String, dynamic>;
-
-                      return Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.book),
-                          ),
-                          title: Text(data["subject"] ?? ""),
-                          subtitle: Text(
-                            "Present: ${data["present"]} / ${data["total"]}",
-                          ),
-                          trailing: Text(
-                            "${(((data["present"] ?? 0) / (data["total"] ?? 1)) * 100).toStringAsFixed(0)}%",
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
+                Text('Recorded attendance in $classId'),
+                const SizedBox(height: 8),
+                Text(
+                  '${t.present} present · ${t.absent} absent · ${t.late} late · ${t.leave} leave',
+                ),
+                if (analysis.ignored > 0)
+                  Text(
+                    '${analysis.ignored} duplicate or unsupported records excluded.',
                   ),
+                if (s.data!.metadata.isFromCache)
+                  const Text('Cached records — reconnect to refresh.'),
+                const Divider(),
+                for (final name in (analysis.subjects.keys.toList()..sort()))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(name),
+                    subtitle: Text(
+                      '${analysis.subjects[name]!.present} / ${analysis.subjects[name]!.total} recorded present',
+                    ),
+                    trailing: Text(percent(analysis.subjects[name]!)),
+                  ),
+                const Text(
+                  'Includes recorded OD corrections. Missing records are not counted as absences.',
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

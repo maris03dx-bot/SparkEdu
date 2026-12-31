@@ -1,3 +1,5 @@
+import 'mentor_teaching_portfolio.dart';
+import '../../services/timetable_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -18,6 +20,7 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
 
   String? mentorUid;
   String mentorName = '';
+  String _search = '';
   bool isLoadingMentor = true;
 
   @override
@@ -45,6 +48,10 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
         return;
       }
 
+      if (await TimetableService().getTrustedRole() != 'Mentor' ||
+          auth.currentUser?.uid != currentUser.uid) {
+        throw StateError('Mentor authorization required.');
+      }
       final snapshot = await firestore
           .collection('users')
           .where('uid', isEqualTo: currentUser.uid)
@@ -91,34 +98,39 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
     required String designation,
     required String password,
   }) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    final normalizedEmployeeId = employeeId.trim();
-
-    // Check duplicate email in Firestore.
-    final emailSnapshot = await firestore
-        .collection('users')
-        .where('email', isEqualTo: normalizedEmail)
-        .limit(1)
-        .get();
-
-    if (emailSnapshot.docs.isNotEmpty) {
-      return 'A user with this email already exists.';
-    }
-
-    // Check duplicate employee ID.
-    final employeeSnapshot = await firestore
-        .collection('users')
-        .where('employeeId', isEqualTo: normalizedEmployeeId)
-        .limit(1)
-        .get();
-
-    if (employeeSnapshot.docs.isNotEmpty) {
-      return 'This employee ID is already registered.';
-    }
-
-    late final FirebaseApp secondaryApp;
-
     try {
+      final actor = auth.currentUser?.uid;
+      if (actor == null ||
+          actor != mentorUid ||
+          await TimetableService().getTrustedRole() != 'Mentor') {
+        return 'Mentor authorization required.';
+      }
+      final normalizedEmail = email.trim().toLowerCase();
+      final normalizedEmployeeId = employeeId.trim();
+
+      // Check duplicate email in Firestore.
+      final emailSnapshot = await firestore
+          .collection('users')
+          .where('email', isEqualTo: normalizedEmail)
+          .limit(1)
+          .get();
+
+      if (emailSnapshot.docs.isNotEmpty) {
+        return 'A user with this email already exists.';
+      }
+
+      // Check duplicate employee ID.
+      final employeeSnapshot = await firestore
+          .collection('users')
+          .where('employeeId', isEqualTo: normalizedEmployeeId)
+          .limit(1)
+          .get();
+
+      if (employeeSnapshot.docs.isNotEmpty) {
+        return 'This employee ID is already registered.';
+      }
+
+      late final FirebaseApp secondaryApp;
       /*
        * Create a second Firebase app so the Mentor's current
        * Firebase Authentication session is not signed out.
@@ -128,12 +140,16 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
         options: Firebase.app().options,
       );
 
-      final FirebaseAuth secondaryAuth =
-          FirebaseAuth.instanceFor(app: secondaryApp);
+      final FirebaseAuth secondaryAuth = FirebaseAuth.instanceFor(
+        app: secondaryApp,
+      );
 
       UserCredential? credential;
 
       try {
+        if (auth.currentUser?.uid != actor) {
+          throw StateError('Account changed.');
+        }
         credential = await secondaryAuth.createUserWithEmailAndPassword(
           email: normalizedEmail,
           password: password,
@@ -154,7 +170,11 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
          *
          * This keeps users/{uid} and Firebase Auth synchronized.
          */
-        await firestore.collection('users').doc(realTeacherUid).set({
+        if (auth.currentUser?.uid != actor) {
+          throw StateError('Account changed.');
+        }
+        final batch = firestore.batch();
+        batch.set(firestore.collection('users').doc(realTeacherUid), {
           'uid': realTeacherUid,
           'name': name.trim(),
           'employeeId': normalizedEmployeeId,
@@ -168,13 +188,17 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
           'passwordStatus': 'Temporary',
           'mustChangePassword': true,
 
-          'createdByMentorUid': mentorUid,
+          'createdByMentorUid': actor,
           'createdByMentorName': mentorName,
 
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
-
+        batch.set(
+          firestore.collection('security_profiles').doc(realTeacherUid),
+          {'uid': realTeacherUid, 'role': 'Subject Teacher'},
+        );
+        await batch.commit();
         return null;
       } catch (e) {
         /*
@@ -256,9 +280,7 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
                   children: [
                     Icon(Icons.person_add_alt_1),
                     SizedBox(width: 10),
-                    Expanded(
-                      child: Text('Create Subject Teacher'),
-                    ),
+                    Expanded(child: Text('Create Subject Teacher')),
                   ],
                 ),
                 content: SizedBox(
@@ -364,10 +386,7 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             'The teacher should change this password after first login.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
-                            ),
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),
                         ),
                       ],
@@ -388,14 +407,12 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
                         ? null
                         : () async {
                             final name = nameController.text.trim();
-                            final employeeId =
-                                employeeIdController.text.trim();
+                            final employeeId = employeeIdController.text.trim();
                             final email = emailController.text.trim();
                             final phone = phoneController.text.trim();
-                            final department =
-                                departmentController.text.trim();
-                            final designation =
-                                designationController.text.trim();
+                            final department = departmentController.text.trim();
+                            final designation = designationController.text
+                                .trim();
                             final password = passwordController.text;
 
                             if (name.isEmpty ||
@@ -441,57 +458,53 @@ class _MentorTeachersScreenState extends State<MentorTeachersScreen> {
                             );
 
                             if (!dialogContext.mounted) {
-  return;
-}
+                              return;
+                            }
 
-if (error != null) {
-  setDialogState(() {
-    isSaving = false;
-  });
+                            if (error != null) {
+                              setDialogState(() {
+                                isSaving = false;
+                              });
 
-  if (!pageContext.mounted) {
-    return;
-  }
+                              if (!pageContext.mounted) {
+                                return;
+                              }
 
-  ScaffoldMessenger.of(pageContext).showSnackBar(
-    SnackBar(
-      content: Text(error),
-      backgroundColor: Colors.red,
-    ),
-  );
+                              ScaffoldMessenger.of(pageContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(error),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
 
-  return;
-}
+                              return;
+                            }
 
-// Success: close the dialog directly.
-// There is no need to rebuild it before closing.
-Navigator.of(dialogContext).pop();
+                            // Success: close the dialog directly.
+                            // There is no need to rebuild it before closing.
+                            Navigator.of(dialogContext).pop();
 
-if (!pageContext.mounted) {
-  return;
-}
+                            if (!pageContext.mounted) {
+                              return;
+                            }
 
-ScaffoldMessenger.of(pageContext).showSnackBar(
-  const SnackBar(
-    content: Text(
-      'Subject Teacher account created successfully.',
-    ),
-    backgroundColor: Colors.green,
-  ),
-);
+                            ScaffoldMessenger.of(pageContext).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Subject Teacher account created successfully.',
+                                ),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
                           },
                     icon: isSaving
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.person_add),
-                    label: Text(
-                      isSaving ? 'Creating...' : 'Create Teacher',
-                    ),
+                    label: Text(isSaving ? 'Creating...' : 'Create Teacher'),
                   ),
                 ],
               );
@@ -513,101 +526,95 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
   Future<void> deleteTeacherProfile(
     QueryDocumentSnapshot<Map<String, dynamic>> teacherDoc,
   ) async {
-    final data = teacherDoc.data();
-
-    final teacherName = (data['name'] ?? 'Subject Teacher').toString();
-    final teacherUid = (data['uid'] ?? teacherDoc.id).toString();
-
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Delete Teacher Profile?'),
-          content: Text(
-            'This will permanently delete the Firestore profile for '
-            '$teacherName.\n\n'
-            'The Firebase Authentication account will remain because '
-            'another user cannot securely delete an Auth account from '
-            'the Flutter client.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.red,
-              ),
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              child: const Text('Delete Profile'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (!mounted || confirmed != true) {
-      return;
+    void notice(String message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
 
+    const enabled = bool.fromEnvironment('SPARKEDU_TEACHER_REQUEST_ENABLED');
+    if (!enabled) {
+      notice('Account deactivation requests are not enabled in this build.');
+      return;
+    }
+    final actor = auth.currentUser?.uid;
+    final data = teacherDoc.data();
+    if (actor == null ||
+        data['createdByMentorUid'] != actor ||
+        data['uid'] != teacherDoc.id ||
+        data['role'] != 'Subject Teacher') {
+      notice(
+        'Only the verified creating Mentor can submit a request. Other cases require administrator review.',
+      );
+      return;
+    }
+    final ref = firestore
+        .collection('teacher_deactivation_requests')
+        .doc(teacherDoc.id);
     try {
-      /*
-       * Prevent deleting a teacher who is still connected to a subject.
-       * This avoids leaving subjects pointing to a missing teacher UID.
-       */
-      final subjectSnapshot = await firestore
-          .collection('subjects')
-          .where('teacherUid', isEqualTo: teacherUid)
-          .limit(1)
-          .get();
-
-      if (!mounted) {
-        return;
-      }
-
-      if (subjectSnapshot.docs.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '$teacherName is still assigned to a subject. '
-              'Remove or reassign the subject first.',
-            ),
-            backgroundColor: Colors.orange,
-          ),
+      final existing = await ref.get(const GetOptions(source: Source.server));
+      if (!mounted || auth.currentUser?.uid != actor) return;
+      if (existing.exists) {
+        notice(
+          'Deactivation request status: ${existing.data()?['status'] ?? 'Under review'}. Contact the administrator for further action.',
         );
         return;
       }
-
-      await firestore.collection('users').doc(teacherDoc.id).delete();
-
-      if (!mounted) {
+      if (data['accountStatus'] != 'Active') {
+        notice('Only an active Teacher account can be submitted for review.');
         return;
       }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$teacherName profile deleted.'),
-          backgroundColor: Colors.green,
+      final reason = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => SimpleDialog(
+          title: const Text('Request account deactivation'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: Text(
+                'This requests administrator review for the entire account. Reassign all courses first. Existing records and login remain unchanged until approval. Choose a reason to submit.',
+              ),
+            ),
+            for (final reason in const [
+              'Teacher resigned',
+              'Teacher transferred',
+              'Teaching period completed',
+              'Account created in error',
+              'Other',
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop(reason),
+                child: Text(reason),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
         ),
       );
-    } catch (e) {
-      debugPrint('Error deleting teacher profile: $e');
-
-      if (!mounted) {
-        return;
+      if (reason == null || !mounted || auth.currentUser?.uid != actor) return;
+      await ref.set({
+        'teacherUid': teacherDoc.id,
+        'requestedBy': actor,
+        'reason': reason,
+        'status': 'Pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      notice(
+        'Deactivation request submitted. Account remains active pending administrator review.',
+      );
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        notice(
+          'Request denied or already submitted. Reopen Teacher actions to check its status.',
+        );
+      } else {
+        notice(
+          'Request could not be confirmed. Check your connection and reopen Teacher actions before retrying.',
+        );
       }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to delete teacher profile.'),
-          backgroundColor: Colors.red,
-        ),
-      );
     }
   }
 
@@ -617,15 +624,15 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
     final data = document.data();
 
     final String name = (data['name'] ?? 'Unnamed Teacher').toString();
-    final String employeeId =
-        (data['employeeId'] ?? 'Not available').toString();
+    final String employeeId = (data['employeeId'] ?? 'Not available')
+        .toString();
     final String email = (data['email'] ?? 'Not available').toString();
     final String phone = (data['phone'] ?? 'Not available').toString();
-    final String department =
-        (data['department'] ?? 'Not available').toString();
-    final String designation =
-        (data['designation'] ?? 'Subject Teacher').toString();
-    final String status = (data['accountStatus'] ?? 'Active').toString();
+    final String department = (data['department'] ?? 'Not available')
+        .toString();
+    final String designation = (data['designation'] ?? 'Subject Teacher')
+        .toString();
+    final String status = (data['accountStatus'] ?? 'Not recorded').toString();
 
     return Card(
       margin: EdgeInsets.zero,
@@ -662,9 +669,7 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                       const SizedBox(height: 4),
                       Text(
                         designation,
-                        style: TextStyle(
-                          color: Colors.grey.shade700,
-                        ),
+                        style: TextStyle(color: Colors.grey.shade700),
                       ),
                     ],
                   ),
@@ -682,12 +687,9 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.delete_outline,
-                              color: Colors.red,
-                            ),
+                            Icon(Icons.delete_outline, color: Colors.red),
                             SizedBox(width: 10),
-                            Text('Delete Profile'),
+                            Text('Request deactivation'),
                           ],
                         ),
                       ),
@@ -699,34 +701,20 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
-            _teacherInfoRow(
-              Icons.badge_outlined,
-              'Employee ID',
-              employeeId,
-            ),
+            _teacherInfoRow(Icons.badge_outlined, 'Employee ID', employeeId),
             _teacherInfoRow(
               Icons.account_tree_outlined,
               'Department',
               department,
             ),
-            _teacherInfoRow(
-              Icons.email_outlined,
-              'Email',
-              email,
-            ),
-            _teacherInfoRow(
-              Icons.phone_outlined,
-              'Phone',
-              phone,
-            ),
+            _teacherInfoRow(Icons.email_outlined, 'Email', email),
+            _teacherInfoRow(Icons.phone_outlined, 'Phone', phone),
             const SizedBox(height: 10),
             Row(
               children: [
                 const Text(
                   'Account Status',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 Container(
@@ -754,38 +742,23 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
     );
   }
 
-  Widget _teacherInfoRow(
-    IconData icon,
-    String label,
-    String value,
-  ) {
+  Widget _teacherInfoRow(IconData icon, String label, String value) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            size: 20,
-            color: Colors.grey.shade700,
-          ),
+          Icon(icon, size: 20, color: Colors.grey.shade700),
           const SizedBox(width: 10),
           SizedBox(
             width: 100,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: Colors.grey.shade700,
-              ),
-            ),
+            child: Text(label, style: TextStyle(color: Colors.grey.shade700)),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
-                fontWeight: FontWeight.w500,
-              ),
+              style: const TextStyle(fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -799,28 +772,58 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
       appBar: AppBar(
         title: const Text('Subject Teachers'),
         centerTitle: true,
+        backgroundColor: const Color(0xFF315E57),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Class teaching assignments',
+            icon: const Icon(Icons.groups_outlined),
+            onPressed: mentorUid == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MentorTeachingPortfolio(),
+                    ),
+                  ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: isLoadingMentor ? null : showCreateTeacherDialog,
+        onPressed: isLoadingMentor || mentorUid == null
+            ? null
+            : showCreateTeacherDialog,
         icon: const Icon(Icons.person_add),
         label: const Text('Add Teacher'),
       ),
       body: isLoadingMentor
+          ? const Center(child: CircularProgressIndicator())
+          : mentorUid == null
           ? const Center(
-              child: CircularProgressIndicator(),
+              child: Text('Mentor authorization unavailable. Reopen to retry.'),
             )
           : Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: TextField(
+                    onChanged: (value) =>
+                        setState(() => _search = value.trim().toLowerCase()),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      labelText: 'Search teacher or employee ID',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
                 Container(
                   width: double.infinity,
                   margin: const EdgeInsets.fromLTRB(16, 16, 16, 10),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.08),
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.08),
                   ),
                   child: Row(
                     children: [
@@ -872,20 +875,33 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                       }
 
                       if (!snapshot.hasData) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
+                        return const Center(child: CircularProgressIndicator());
                       }
 
-                      final teachers = [
-                        ...snapshot.data!.docs,
-                      ];
+                      final teachers = snapshot.data!.docs
+                          .where(
+                            (doc) =>
+                                [
+                                  'name',
+                                  'employeeId',
+                                  'department',
+                                  'email',
+                                ].any(
+                                  (key) => (doc.data()[key] ?? '')
+                                      .toString()
+                                      .toLowerCase()
+                                      .contains(_search),
+                                ),
+                          )
+                          .toList();
 
                       teachers.sort((a, b) {
-                        final nameA =
-                            (a.data()['name'] ?? '').toString().toLowerCase();
-                        final nameB =
-                            (b.data()['name'] ?? '').toString().toLowerCase();
+                        final nameA = (a.data()['name'] ?? '')
+                            .toString()
+                            .toLowerCase();
+                        final nameB = (b.data()['name'] ?? '')
+                            .toString()
+                            .toLowerCase();
 
                         return nameA.compareTo(nameB);
                       });
@@ -914,9 +930,7 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                                 Text(
                                   'Tap "Add Teacher" to create the first subject teacher account.',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.grey,
-                                  ),
+                                  style: TextStyle(color: Colors.grey),
                                 ),
                               ],
                             ),
@@ -937,9 +951,7 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.grey.shade300,
-                              ),
+                              border: Border.all(color: Colors.grey.shade300),
                             ),
                             child: Row(
                               children: [
@@ -947,7 +959,7 @@ ScaffoldMessenger.of(pageContext).showSnackBar(
                                 const SizedBox(width: 10),
                                 const Expanded(
                                   child: Text(
-                                    'Total Subject Teachers',
+                                    'Matching teacher profiles',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                     ),

@@ -1,3 +1,4 @@
+import '../../services/attendance_period_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +12,7 @@ class QRScannerScreen extends StatefulWidget {
 }
 
 class _QRScannerScreenState extends State<QRScannerScreen> {
-  final MobileScannerController controller =
-      MobileScannerController();
+  final MobileScannerController controller = MobileScannerController();
 
   bool scanned = false;
 
@@ -71,132 +71,80 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
           qrDate.isEmpty ||
           qrTime == null ||
           qrTime.isEmpty) {
-        throw Exception(
-          "Invalid QR Code.",
-        );
+        throw Exception("Invalid QR Code.");
       }
 
       // ========================================================
       // 2. CHECK LOGGED-IN USER
       // ========================================================
 
-      final currentUser =
-          FirebaseAuth.instance.currentUser;
+      final currentUser = FirebaseAuth.instance.currentUser;
 
       if (currentUser == null) {
-        throw Exception(
-          "User is not logged in.",
-        );
+        throw Exception("User is not logged in.");
       }
 
       // ========================================================
       // 3. GET STUDENT PROFILE
       // ========================================================
 
-      final userQuery =
-          await FirebaseFirestore.instance
-              .collection("users")
-              .where(
-                "uid",
-                isEqualTo: currentUser.uid,
-              )
-              .limit(1)
-              .get();
+      final userQuery = await FirebaseFirestore.instance
+          .collection("users")
+          .where("uid", isEqualTo: currentUser.uid)
+          .limit(1)
+          .get();
 
       if (userQuery.docs.isEmpty) {
-        throw Exception(
-          "Student profile not found.",
-        );
+        throw Exception("Student profile not found.");
       }
 
-      final userData =
-          userQuery.docs.first.data();
+      final userData = userQuery.docs.first.data();
 
       // ========================================================
       // VERIFY ACCOUNT ROLE
       // ========================================================
 
-      final accountRole =
-          userData["role"]
-              ?.toString()
-              .trim();
+      final accountRole = userData["role"]?.toString().trim();
 
-      if (accountRole == null ||
-          accountRole.toLowerCase() !=
-              "student") {
-        throw Exception(
-          "Only student accounts can mark attendance.",
-        );
+      if (accountRole == null || accountRole.toLowerCase() != "student") {
+        throw Exception("Only student accounts can mark attendance.");
       }
 
       // ========================================================
       // REGISTER NO IS THE STUDENT IDENTIFIER
       // ========================================================
 
-      final studentId =
-          userData["registerNo"]
-              ?.toString()
-              .trim();
+      final studentId = userData["registerNo"]?.toString().trim();
 
-      if (studentId == null ||
-          studentId.isEmpty) {
-        throw Exception(
-          "Student Register No not found in profile.",
-        );
+      if (studentId == null || studentId.isEmpty) {
+        throw Exception("Student Register No not found in profile.");
       }
 
-      final studentName =
-          userData["name"]
-                  ?.toString()
-                  .trim()
-                  .isNotEmpty ==
-              true
-              ? userData["name"]
-                  .toString()
-                  .trim()
-              : currentUser.email ??
-                  "Student";
+      final studentName = userData["name"]?.toString().trim().isNotEmpty == true
+          ? userData["name"].toString().trim()
+          : currentUser.email ?? "Student";
 
       // ========================================================
       // STUDENT CLASS INFORMATION
       // ========================================================
 
-      final studentClassName =
-          userData["className"]
-              ?.toString()
-              .trim();
+      final studentClassName = userData["className"]?.toString().trim();
 
-      final studentDepartment =
-          userData["department"]
-                  ?.toString()
-                  .trim() ??
-              "";
+      final studentDepartment = userData["department"]?.toString().trim() ?? "";
 
-      final studentYear =
-          userData["year"]
-                  ?.toString()
-                  .trim() ??
-              "";
+      final studentYear = userData["year"]?.toString().trim() ?? "";
 
-      final studentSection =
-          userData["section"]
-                  ?.toString()
-                  .trim() ??
-              "";
+      final studentSection = userData["section"]?.toString().trim() ?? "";
 
       // ========================================================
       // 4. VERIFY STUDENT CLASS
       // ========================================================
 
-      if (studentClassName == null ||
-          studentClassName.isEmpty) {
-        throw Exception(
-          "Your student profile does not have a Class Name.",
-        );
+      if (studentClassName == null || studentClassName.isEmpty) {
+        throw Exception("Your student profile does not have a Class Name.");
       }
 
-      if (studentClassName.toUpperCase() !=
-          qrClassName.toUpperCase()) {
+      if (studentClassName.toUpperCase() != qrClassName.toUpperCase()) {
         throw Exception(
           "This QR is not for your class.\n"
           "Your class: $studentClassName\n"
@@ -208,57 +156,39 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       // 5. CHECK ATTENDANCE SESSION
       // ========================================================
 
-      final sessionDoc =
-          await FirebaseFirestore.instance
-              .collection("attendance_sessions")
-              .doc(sessionId)
-              .get();
+      final sessionDoc = await FirebaseFirestore.instance
+          .collection("attendance_sessions")
+          .doc(sessionId)
+          .get();
 
       if (!sessionDoc.exists) {
-        throw Exception(
-          "Attendance session not found.",
-        );
+        throw Exception("Attendance session not found.");
       }
 
-      final sessionData =
-          sessionDoc.data();
+      final sessionData = sessionDoc.data();
 
       if (sessionData == null) {
-        throw Exception(
-          "Invalid attendance session.",
-        );
+        throw Exception("Invalid attendance session.");
       }
 
-      final bool active =
-          sessionData["active"] == true;
+      final bool active = sessionData["active"] == true;
 
       if (!active) {
-        throw Exception(
-          "This attendance session is closed.",
-        );
+        throw Exception("This attendance session is closed.");
       }
 
       // ========================================================
       // 6. VERIFY SESSION CLASS
       // ========================================================
 
-      final storedClassName =
-          sessionData["className"]
-              ?.toString()
-              .trim();
+      final storedClassName = sessionData["className"]?.toString().trim();
 
-      if (storedClassName == null ||
-          storedClassName.isEmpty) {
-        throw Exception(
-          "This attendance session does not have a Class Name.",
-        );
+      if (storedClassName == null || storedClassName.isEmpty) {
+        throw Exception("This attendance session does not have a Class Name.");
       }
 
-      if (storedClassName.toUpperCase() !=
-          qrClassName.toUpperCase()) {
-        throw Exception(
-          "Invalid Class Name in QR Code.",
-        );
+      if (storedClassName.toUpperCase() != qrClassName.toUpperCase()) {
+        throw Exception("Invalid Class Name in QR Code.");
       }
 
       // ========================================================
@@ -270,71 +200,44 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       //
       // ========================================================
 
-      final storedSubject =
-          sessionData["subject"]
-              ?.toString()
-              .trim();
+      final storedSubject = sessionData["subject"]?.toString().trim();
 
-      if (storedSubject == null ||
-          storedSubject.isEmpty) {
-        throw Exception(
-          "This attendance session does not have a subject.",
-        );
+      if (storedSubject == null || storedSubject.isEmpty) {
+        throw Exception("This attendance session does not have a subject.");
       }
 
-      if (storedSubject.toUpperCase() !=
-          qrSubject.toUpperCase()) {
-        throw Exception(
-          "Invalid subject information in QR Code.",
-        );
+      if (storedSubject.toUpperCase() != qrSubject.toUpperCase()) {
+        throw Exception("Invalid subject information in QR Code.");
       }
 
-      final storedDepartment =
-          sessionData["department"]
-              ?.toString()
-              .trim();
+      final storedDepartment = sessionData["department"]?.toString().trim();
 
       if (qrDepartment != null &&
           qrDepartment.isNotEmpty &&
           storedDepartment != null &&
           storedDepartment.isNotEmpty &&
-          storedDepartment.toUpperCase() !=
-              qrDepartment.toUpperCase()) {
-        throw Exception(
-          "Invalid department information in QR Code.",
-        );
+          storedDepartment.toUpperCase() != qrDepartment.toUpperCase()) {
+        throw Exception("Invalid department information in QR Code.");
       }
 
-      final storedYear =
-          sessionData["year"]
-              ?.toString()
-              .trim();
+      final storedYear = sessionData["year"]?.toString().trim();
 
       if (qrYear != null &&
           qrYear.isNotEmpty &&
           storedYear != null &&
           storedYear.isNotEmpty &&
-          storedYear.toUpperCase() !=
-              qrYear.toUpperCase()) {
-        throw Exception(
-          "Invalid year information in QR Code.",
-        );
+          storedYear.toUpperCase() != qrYear.toUpperCase()) {
+        throw Exception("Invalid year information in QR Code.");
       }
 
-      final storedSection =
-          sessionData["section"]
-              ?.toString()
-              .trim();
+      final storedSection = sessionData["section"]?.toString().trim();
 
       if (qrSection != null &&
           qrSection.isNotEmpty &&
           storedSection != null &&
           storedSection.isNotEmpty &&
-          storedSection.toUpperCase() !=
-              qrSection.toUpperCase()) {
-        throw Exception(
-          "Invalid section information in QR Code.",
-        );
+          storedSection.toUpperCase() != qrSection.toUpperCase()) {
+        throw Exception("Invalid section information in QR Code.");
       }
 
       // ========================================================
@@ -350,8 +253,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       if (qrDepartment != null &&
           qrDepartment.isNotEmpty &&
           studentDepartment.isNotEmpty &&
-          studentDepartment.toUpperCase() !=
-              qrDepartment.toUpperCase()) {
+          studentDepartment.toUpperCase() != qrDepartment.toUpperCase()) {
         throw Exception(
           "This QR is not for your department.\n"
           "Your department: $studentDepartment\n"
@@ -362,8 +264,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       if (qrYear != null &&
           qrYear.isNotEmpty &&
           studentYear.isNotEmpty &&
-          studentYear.toUpperCase() !=
-              qrYear.toUpperCase()) {
+          studentYear.toUpperCase() != qrYear.toUpperCase()) {
         throw Exception(
           "This QR is not for your year.\n"
           "Your year: $studentYear\n"
@@ -374,8 +275,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       if (qrSection != null &&
           qrSection.isNotEmpty &&
           studentSection.isNotEmpty &&
-          studentSection.toUpperCase() !=
-              qrSection.toUpperCase()) {
+          studentSection.toUpperCase() != qrSection.toUpperCase()) {
         throw Exception(
           "This QR is not for your section.\n"
           "Your section: $studentSection\n"
@@ -387,29 +287,24 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       // 9. CREATE UNIQUE ATTENDANCE ID
       // ========================================================
 
-      final attendanceId =
-          "${studentId}_$sessionId";
+      final attendanceId = "${studentId}_$sessionId";
 
-      final attendanceRef =
-          FirebaseFirestore.instance
-              .collection("attendance")
-              .doc(attendanceId);
+      final attendanceRef = FirebaseFirestore.instance
+          .collection("attendance")
+          .doc(attendanceId);
 
       // ========================================================
       // 10. CHECK DUPLICATE ATTENDANCE
       // ========================================================
 
-      final alreadyMarked =
-          await attendanceRef.get();
+      final alreadyMarked = await attendanceRef.get();
 
       if (alreadyMarked.exists) {
         if (!mounted) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              "Attendance already marked.",
-            ),
+            content: Text("Attendance already marked."),
             backgroundColor: Colors.orange,
           ),
         );
@@ -422,64 +317,43 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       // 11. SAVE ATTENDANCE
       // ========================================================
 
-      await attendanceRef.set({
-        "attendanceId":
-            attendanceId,
+      final periodData = await AttendancePeriodService.loadPeriod(sessionId);
 
-        "sessionId":
-            sessionId,
+      await attendanceRef.set({
+        ...periodData,
+        "attendanceId": attendanceId,
+
+        "sessionId": sessionId,
 
         // STUDENT INFORMATION
-        "studentId":
-            studentId,
+        "studentId": studentId,
 
-        "studentName":
-            studentName,
+        "studentName": studentName,
 
-        "studentUid":
-            currentUser.uid,
+        "studentUid": currentUser.uid,
 
         // MAIN CLASS FIELD
-        "className":
-            studentClassName,
+        "className": studentClassName,
 
         // COMPATIBILITY FIELDS
-        "department":
-            studentDepartment,
+        "department": studentDepartment,
 
-        "year":
-            studentYear,
+        "year": studentYear,
 
-        "section":
-            studentSection,
+        "section": studentSection,
 
         // ATTENDANCE INFORMATION
-        "subject":
-            storedSubject,
+        "subject": storedSubject,
 
-        "teacher":
-            sessionData["teacher"]
-                ?.toString()
-                .trim() ??
-            qrTeacher,
+        "teacher": sessionData["teacher"]?.toString().trim() ?? qrTeacher,
 
-        "date":
-            sessionData["date"]
-                ?.toString()
-                .trim() ??
-            qrDate,
+        "date": sessionData["date"]?.toString().trim() ?? qrDate,
 
-        "time":
-            sessionData["time"]
-                ?.toString()
-                .trim() ??
-            qrTime,
+        "time": sessionData["time"]?.toString().trim() ?? qrTime,
 
-        "status":
-            "Present",
+        "status": "Present",
 
-        "createdAt":
-            Timestamp.now(),
+        "createdAt": Timestamp.now(),
       });
 
       // ========================================================
@@ -490,9 +364,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            "Attendance Marked Successfully ✅",
-          ),
+          content: Text("Attendance Marked Successfully âœ…"),
           backgroundColor: Colors.green,
         ),
       );
@@ -505,16 +377,9 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            e.toString().replaceFirst(
-              "Exception: ",
-              "",
-            ),
-          ),
+          content: Text(e.toString().replaceFirst("Exception: ", "")),
           backgroundColor: Colors.red,
-          duration: const Duration(
-            seconds: 4,
-          ),
+          duration: const Duration(seconds: 4),
         ),
       );
     }
@@ -536,32 +401,23 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight =
-        MediaQuery.of(context).size.height;
+    final screenHeight = MediaQuery.of(context).size.height;
 
-    final bool isSmallScreen =
-        screenHeight < 700;
+    final bool isSmallScreen = screenHeight < 700;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          "Scan Attendance QR",
-        ),
-        backgroundColor:
-            Colors.blue,
+        title: const Text("Scan Attendance QR"),
+        backgroundColor: Colors.blue,
         actions: [
           IconButton(
-            icon: const Icon(
-              Icons.flash_on,
-            ),
+            icon: const Icon(Icons.flash_on),
             onPressed: () {
               controller.toggleTorch();
             },
           ),
           IconButton(
-            icon: const Icon(
-              Icons.cameraswitch,
-            ),
+            icon: const Icon(Icons.cameraswitch),
             onPressed: () {
               controller.switchCamera();
             },
@@ -575,32 +431,20 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
           // ======================================================
 
           Expanded(
-            flex:
-                isSmallScreen ? 5 : 4,
+            flex: isSmallScreen ? 5 : 4,
             child: MobileScanner(
-              controller:
-                  controller,
-              onDetect:
-                  (capture) {
+              controller: controller,
+              onDetect: (capture) {
                 if (scanned) return;
 
-                if (capture
-                    .barcodes
-                    .isEmpty) {
+                if (capture.barcodes.isEmpty) {
                   return;
                 }
 
-                final code =
-                    capture
-                        .barcodes
-                        .first
-                        .rawValue;
+                final code = capture.barcodes.first.rawValue;
 
-                if (code != null &&
-                    code.isNotEmpty) {
-                  markAttendance(
-                    code,
-                  );
+                if (code != null && code.isNotEmpty) {
+                  markAttendance(code);
                 }
               },
             ),
@@ -609,74 +453,32 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
           // ======================================================
           // INFORMATION
           // ======================================================
-
           Expanded(
-            flex:
-                isSmallScreen ? 2 : 1,
-            child:
-                SingleChildScrollView(
-              padding:
-                  const EdgeInsets
-                      .symmetric(
-                horizontal: 20,
-                vertical: 15,
-              ),
-              child:
-                  Column(
-                mainAxisAlignment:
-                    MainAxisAlignment
-                        .center,
+            flex: isSmallScreen ? 2 : 1,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons
-                        .qr_code_scanner,
-                    size:
-                        isSmallScreen
-                            ? 45
-                            : 60,
-                    color:
-                        Colors.blue,
+                    Icons.qr_code_scanner,
+                    size: isSmallScreen ? 45 : 60,
+                    color: Colors.blue,
                   ),
-                  SizedBox(
-                    height:
-                        isSmallScreen
-                            ? 8
-                            : 15,
-                  ),
+                  SizedBox(height: isSmallScreen ? 8 : 15),
                   Text(
                     "Scan the teacher's Attendance QR",
-                    textAlign:
-                        TextAlign
-                            .center,
-                    style:
-                        TextStyle(
-                      fontSize:
-                          isSmallScreen
-                              ? 16
-                              : 18,
-                      fontWeight:
-                          FontWeight
-                              .bold,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isSmallScreen ? 16 : 18,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(
-                    height:
-                        isSmallScreen
-                            ? 6
-                            : 10,
-                  ),
+                  SizedBox(height: isSmallScreen ? 6 : 10),
                   const Text(
                     "Attendance will be recorded automatically.",
-                    textAlign:
-                        TextAlign
-                            .center,
-                    style:
-                        TextStyle(
-                      color:
-                          Colors.grey,
-                      fontSize:
-                          14,
-                    ),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey, fontSize: 14),
                   ),
                 ],
               ),
