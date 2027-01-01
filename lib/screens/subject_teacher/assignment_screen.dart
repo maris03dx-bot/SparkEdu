@@ -1,969 +1,292 @@
-import 'dart:io';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import '../../services/teaching_assignment_service.dart';
+import '../shared/assignment_pdf.dart';
 
 class AssignmentScreen extends StatefulWidget {
   const AssignmentScreen({super.key});
-
   @override
-  State<AssignmentScreen> createState() =>
-      _AssignmentScreenState();
+  State<AssignmentScreen> createState() => _AssignmentScreenState();
 }
 
 class _AssignmentScreenState extends State<AssignmentScreen> {
-  // ==========================================================
-  // FIREBASE
-  // ==========================================================
-
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-
-  final FirebaseFirestore _firestore =
-      FirebaseFirestore.instance;
-
-  // ==========================================================
-  // CONTROLLERS
-  // ==========================================================
-
-  final TextEditingController titleController =
-      TextEditingController();
-
-  final TextEditingController descriptionController =
-      TextEditingController();
-
-  // ==========================================================
-  // TEACHER INFORMATION
-  // ==========================================================
-
-  String teacherUid = '';
-  String teacherName = '';
-  String employeeId = '';
-  String teacherDepartment = '';
-  String teacherSubject = '';
-
-  bool isLoadingTeacher = true;
-
-  // ==========================================================
-  // ASSIGNMENT VARIABLES
-  // ==========================================================
-
-  DateTime? dueDate;
-
-  bool isSaving = false;
-
-  File? selectedPdf;
-
-  String? selectedPdfName;
-
-  double uploadProgress = 0.0;
-
-  // ==========================================================
-  // INIT
-  // ==========================================================
+  final _db = FirebaseFirestore.instance;
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _marks = TextEditingController();
+  late Future<List<TeachingAssignment>> _courses;
+  TeachingAssignment? _selected;
+  DateTime? _due;
+  AssignmentPdf? _pdf;
+  bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    loadTeacherProfile();
+    _courses = _load();
   }
 
-  // ==========================================================
-  // LOAD LOGGED-IN TEACHER
-  // ==========================================================
+  Future<List<TeachingAssignment>> _load() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) throw StateError('Sign in again.');
+    return TeachingAssignmentService.load(uid);
+  }
 
-  Future<void> loadTeacherProfile() async {
-  try {
-    final user = _auth.currentUser;
-
-    if (user == null) {
-      if (!mounted) return;
-
-      setState(() {
-        isLoadingTeacher = false;
-      });
-
-      return;
-    }
-
-    teacherUid = user.uid;
-
-    // Find the teacher by Firebase Authentication UID.
-    final querySnapshot = await _firestore
-        .collection('users')
-        .where(
-          'uid',
-          isEqualTo: user.uid,
-        )
-        .limit(1)
-        .get();
-
-    if (querySnapshot.docs.isEmpty) {
-      if (!mounted) return;
-
-      setState(() {
-        isLoadingTeacher = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(
-            'Teacher profile not found.\n'
-            'Logged-in UID: ${user.uid}',
-          ),
-        ),
-      );
-
-      return;
-    }
-
-    final data =
-        querySnapshot.docs.first.data();
-
-    final role =
-        (data['role'] ?? '').toString().trim();
-
-    if (role != 'Subject Teacher') {
-      if (!mounted) return;
-
-      setState(() {
-        isLoadingTeacher = false;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.orange,
-          content: Text(
-            'This account is not registered as a Subject Teacher.\n'
-            'Role found: $role',
-          ),
-        ),
-      );
-
-      return;
-    }
-
-    teacherName =
-        (data['name'] ?? '').toString().trim();
-
-    employeeId =
-        (data['employeeId'] ?? '').toString().trim();
-
-    teacherDepartment =
-        (data['department'] ?? '').toString().trim();
-
-    teacherSubject =
-        (data['subject'] ?? '').toString().trim();
-
-    if (!mounted) return;
-
-    setState(() {
-      isLoadingTeacher = false;
-    });
-
-    // Helpful confirmation while testing.
-    if (teacherSubject.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.orange,
-          content: Text(
-            'Teacher profile found, but the subject field is empty.',
-          ),
-        ),
-      );
-    }
-  } catch (e) {
-    if (!mounted) return;
-
-    setState(() {
-      isLoadingTeacher = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: Colors.red,
-        content: Text(
-          'Unable to load teacher information:\n$e',
-        ),
-      ),
+  Future<void> _chooseDate() async {
+    final now = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
     );
-  }
-}
-
-  // ==========================================================
-  // PICK DUE DATE
-  // ==========================================================
-
-  Future<void> pickDueDate() async {
-    final picked = await showDatePicker(
+    final today = DateTime(now.year, now.month, now.day);
+    final date = await showDatePicker(
       context: context,
-      initialDate:
-          DateTime.now().add(const Duration(days: 1)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime(2035),
+      initialDate: today,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
     );
-
-    if (picked != null) {
-      setState(() {
-        dueDate = DateTime(
-          picked.year,
-          picked.month,
-          picked.day,
-        );
-      });
-    }
+    if (date == null || !mounted) return;
+    // End of selected calendar day in India, independent of device zone.
+    setState(
+      () =>
+          _due = DateTime.utc(date.year, date.month, date.day, 18, 29, 59, 999),
+    );
   }
 
-  // ==========================================================
-  // PICK PDF
-  // ==========================================================
-
-  Future<void> pickPDF() async {
-    try {
-      final result = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
-
-      if (result == null) {
-        return;
-      }
-
-      final path = result.path;
-
-      if (path == null || path.trim().isEmpty) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Colors.red,
-            content: Text(
-              'Unable to access the selected PDF.',
-            ),
-          ),
-        );
-
-        return;
-      }
-
-      if (!mounted) return;
-
-      setState(() {
-        selectedPdf = File(path);
-        selectedPdfName = result.name;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'PDF selected: ${result.name}',
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(
-            'Unable to select PDF: $e',
-          ),
-        ),
-      );
-    }
-  }
-
-  // ==========================================================
-  // UPLOAD PDF TO FIREBASE STORAGE
-  // ==========================================================
-
-  Future<String> uploadPdfToStorage() async {
-    if (selectedPdf == null ||
-        selectedPdfName == null ||
-        selectedPdfName!.trim().isEmpty) {
-      return '';
-    }
-
-    final fileName = selectedPdfName!.trim();
-
-    final timestamp =
-        DateTime.now().millisecondsSinceEpoch;
-
-    final safeFileName = fileName.replaceAll(
-      RegExp(r'[^a-zA-Z0-9._-]'),
-      '_',
-    );
-
-    final storagePath =
-        'assignments/$teacherUid/$timestamp-$safeFileName';
-
-    final storageRef =
-        FirebaseStorage.instance.ref().child(storagePath);
-
-    final uploadTask =
-        storageRef.putFile(selectedPdf!);
-
-    uploadTask.snapshotEvents.listen(
-      (TaskSnapshot snapshot) {
-        if (!mounted) return;
-
-        if (snapshot.totalBytes > 0) {
-          setState(() {
-            uploadProgress =
-                snapshot.bytesTransferred /
-                    snapshot.totalBytes;
-          });
-        }
-      },
-    );
-
-    final snapshot = await uploadTask;
-
-    return snapshot.ref.getDownloadURL();
-  }
-
-  // ==========================================================
-  // CREATE ASSIGNMENT
-  // ==========================================================
-
-  Future<void> createAssignment() async {
-    final title =
-        titleController.text.trim();
-
-    final description =
-        descriptionController.text.trim();
-
-    // ========================================================
-    // VALIDATION
-    // ========================================================
-
-    if (teacherUid.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(
-            'Teacher account information is unavailable.',
-          ),
-        ),
-      );
-
-      return;
-    }
-
-    if (teacherSubject.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.orange,
-          content: Text(
-            'No subject is assigned to your teacher profile.',
-          ),
-        ),
-      );
-
-      return;
-    }
-
-    if (title.isEmpty ||
-        description.isEmpty ||
-        dueDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          backgroundColor: Colors.orange,
-          content: Text(
-            'Please complete all fields.',
-          ),
-        ),
-      );
-
-      return;
-    }
-
+  Future<void> _pick(bool all) async {
+    if (_busy) return;
     setState(() {
-      isSaving = true;
-      uploadProgress = 0.0;
+      _busy = true;
+      _error = null;
     });
-
     try {
-      // ======================================================
-      // PDF UPLOAD
-      // ======================================================
+      final pdf = await AssignmentPdf.pick(allFiles: all);
+      if (mounted && pdf != null) setState(() => _pdf = pdf);
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
-      String pdfUrl = '';
-
-      bool pdfUploaded = false;
-
-      if (selectedPdf != null) {
-        if (mounted) {
-          setState(() {
-            uploadProgress = 0.0;
-          });
-        }
-
-        pdfUrl = await uploadPdfToStorage();
-
-        pdfUploaded = pdfUrl.isNotEmpty;
+  Future<void> _publish() async {
+    if (_busy) return;
+    final course = _selected;
+    final due = _due;
+    final marks = int.tryParse(_marks.text.trim());
+    final title = _title.text.trim();
+    final description = _description.text.trim();
+    final pdf = _pdf;
+    if (course == null ||
+        due == null ||
+        !due.isAfter(DateTime.now()) ||
+        marks == null ||
+        marks < 1 ||
+        marks > 1000 ||
+        title.isEmpty ||
+        title.length > 150 ||
+        description.length > 10000 ||
+        (description.isEmpty && pdf == null)) {
+      setState(
+        () => _error =
+            'Select a course and future deadline, enter a title, instructions or PDF, and maximum marks (1–1000).',
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid == null) throw StateError('Sign in again.');
+      final courses = await TeachingAssignmentService.load(uid);
+      final matches = courses
+          .where(
+            (c) =>
+                c.className == course.className &&
+                c.subjectId == course.subjectId &&
+                c.subjectName == course.subjectName,
+          )
+          .toList();
+      if (matches.length != 1) {
+        throw StateError('Teaching assignment changed. Reload courses.');
       }
-
-      // ======================================================
-      // CREATE FIRESTORE ASSIGNMENT
-      // ======================================================
-
-      await _firestore
-          .collection('assignments')
-          .add({
-        // ====================================================
-        // TEACHER OWNERSHIP
-        // ====================================================
-
-        'teacherUid': teacherUid,
-        'teacherName': teacherName,
-        'employeeId': employeeId,
-        'department': teacherDepartment,
-
-        // ====================================================
-        // SUBJECT
-        // ====================================================
-
-        'subject': teacherSubject,
-
-        // ====================================================
-        // ASSIGNMENT INFORMATION
-        // ====================================================
-
+      const server = GetOptions(source: Source.server);
+      final users = await _db
+          .collection('users')
+          .where('uid', isEqualTo: uid)
+          .limit(2)
+          .get(server);
+      if (users.docs.length != 1 ||
+          users.docs.single.data()['role'] != 'Subject Teacher') {
+        throw StateError('Teacher profile unavailable.');
+      }
+      final user = users.docs.single.data();
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Account changed.');
+      }
+      final ref = _db.collection('assignments').doc();
+      final batch = _db.batch();
+      batch.set(ref, {
+        'submissionVersion': 2,
+        'teacherUid': uid,
+        'teacherName': (user['name'] ?? '').toString(),
+        'employeeId': (user['employeeId'] ?? '').toString(),
+        'className': course.className,
+        'subjectId': course.subjectId,
+        'subject': course.subjectName,
+        'department': course.department,
+        'year': course.year,
+        'section': course.section,
         'title': title,
         'description': description,
-
-        'dueDate': Timestamp.fromDate(
-          dueDate!,
-        ),
-
-        // ====================================================
-        // PDF INFORMATION
-        // ====================================================
-
-        'pdfName': selectedPdfName ?? '',
-        'pdfUrl': pdfUrl,
-        'pdfUploaded': pdfUploaded,
-
-        // ====================================================
-        // CREATED TIME
-        // ====================================================
-
-        'createdAt':
-            FieldValue.serverTimestamp(),
+        'dueDate': Timestamp.fromDate(due),
+        'maxMarks': marks,
+        'pdfName': pdf?.name ?? '',
+        'pdfSize': pdf?.bytes.length ?? 0,
+        'pdfUrl': '',
+        'pdfUploaded': pdf != null,
+        'createdAt': FieldValue.serverTimestamp(),
       });
-
+      if (pdf != null) {
+        batch.set(ref.collection('attachments').doc('pdf'), {
+          'bytes': Blob(pdf.bytes),
+        });
+      }
+      await batch.commit();
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.green,
-          content: Text(
-            pdfUploaded
-                ? 'Assignment and PDF uploaded successfully.'
-                : 'Assignment created successfully.',
-          ),
+        const SnackBar(
+          content: Text('Assignment published to the selected class.'),
         ),
       );
-
-      // ======================================================
-      // CLEAR FORM
-      // ======================================================
-
-      titleController.clear();
-      descriptionController.clear();
-
-      setState(() {
-        dueDate = null;
-        selectedPdf = null;
-        selectedPdfName = null;
-        uploadProgress = 0.0;
-        isSaving = false;
-      });
+      Navigator.pop(context);
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        isSaving = false;
-        uploadProgress = 0.0;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: Colors.red,
-          content: Text(
-            'Failed to create assignment:\n$e',
-          ),
-        ),
-      );
+      if (mounted) setState(() => _error = 'Could not publish: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
-
-  // ==========================================================
-  // TEXT FIELD
-  // ==========================================================
-
-  Widget buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    int maxLines = 1,
-  }) {
-    return TextField(
-      controller: controller,
-      maxLines: maxLines,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-        ),
-      ),
-    );
-  }
-
-  // ==========================================================
-  // SUBJECT CARD
-  // ==========================================================
-
-  Widget buildSubjectSection() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.indigo.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: Colors.indigo.withValues(alpha: 0.20),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.indigo.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.book,
-              color: Colors.indigo,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Subject',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  teacherSubject.isEmpty
-                      ? 'No subject assigned'
-                      : teacherSubject,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================================
-  // TEACHER INFORMATION CARD
-  // ==========================================================
-
-  Widget buildTeacherInfoSection() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.grey.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 25,
-            backgroundColor: Colors.indigo,
-            child: Icon(
-              Icons.person,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
-              children: [
-                Text(
-                  teacherName.isEmpty
-                      ? 'Subject Teacher'
-                      : teacherName,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  employeeId.isEmpty
-                      ? teacherDepartment
-                      : '$employeeId • $teacherDepartment',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================================
-  // SELECTED PDF CARD
-  // ==========================================================
-
-  Widget buildPdfSection() {
-    final hasPdf =
-        selectedPdfName != null &&
-        selectedPdfName!.isNotEmpty;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(
-          color: Colors.red.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment:
-            CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.picture_as_pdf,
-                color: Colors.red,
-                size: 30,
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Assignment PDF',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              ElevatedButton(
-                onPressed:
-                    isSaving ? null : pickPDF,
-                child: Text(
-                  hasPdf
-                      ? 'Change'
-                      : 'Select PDF',
-                ),
-              ),
-            ],
-          ),
-          if (hasPdf) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius:
-                    BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.picture_as_pdf,
-                    color: Colors.red,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      selectedPdfName!,
-                      overflow:
-                          TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight:
-                            FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            if (isSaving && selectedPdf != null) ...[
-              LinearProgressIndicator(
-                value: uploadProgress > 0
-                    ? uploadProgress
-                    : null,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                uploadProgress > 0
-                    ? 'Uploading PDF: '
-                        '${(uploadProgress * 100).toStringAsFixed(0)}%'
-                    : 'Uploading PDF...',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
-              ),
-            ] else ...[
-              const Text(
-                'The selected PDF will be uploaded to Firebase Storage.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ==========================================================
-  // DISPOSE
-  // ==========================================================
 
   @override
   void dispose() {
-    titleController.dispose();
-    descriptionController.dispose();
+    _title.dispose();
+    _description.dispose();
+    _marks.dispose();
     super.dispose();
   }
 
-  // ==========================================================
-  // BUILD
-  // ==========================================================
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Create Assignment',
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Create Assignment'),
+      actions: [
+        IconButton(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _selected = null;
+                  _courses = _load();
+                }),
+          icon: const Icon(Icons.refresh),
         ),
-        centerTitle: true,
-        backgroundColor: Colors.indigo,
-        foregroundColor: Colors.white,
-      ),
-      body: isLoadingTeacher
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  // ==================================================
-                  // TEACHER INFORMATION
-                  // ==================================================
-
-                  buildTeacherInfoSection(),
-
-                  const SizedBox(height: 16),
-
-                  // ==================================================
-                  // SUBJECT
-                  // ==================================================
-
-                  buildSubjectSection(),
-
-                  const SizedBox(height: 20),
-
-                  // ==================================================
-                  // TITLE
-                  // ==================================================
-
-                  buildTextField(
-                    controller: titleController,
-                    label: 'Assignment Title',
-                    icon: Icons.assignment,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // ==================================================
-                  // DESCRIPTION
-                  // ==================================================
-
-                  buildTextField(
-                    controller:
-                        descriptionController,
-                    label: 'Description',
-                    icon: Icons.description,
-                    maxLines: 5,
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // ==================================================
-                  // DUE DATE
-                  // ==================================================
-
-                  Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Colors.grey.shade400,
-                      ),
-                      borderRadius:
-                          BorderRadius.circular(15),
-                    ),
-                    child: ListTile(
-                      contentPadding:
-                          EdgeInsets.zero,
-                      leading: const Icon(
-                        Icons.calendar_today,
-                        color: Colors.indigo,
-                      ),
-                      title: Text(
-                        dueDate == null
-                            ? 'Select Due Date'
-                            : DateFormat(
-                                'dd MMM yyyy',
-                              ).format(
-                                dueDate!,
-                              ),
-                      ),
-                      trailing:
-                          ElevatedButton(
-                        onPressed: isSaving
-                            ? null
-                            : pickDueDate,
-                        child: const Text(
-                          'Choose',
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // ==================================================
-                  // PDF
-                  // ==================================================
-
-                  buildPdfSection(),
-
-                  const SizedBox(height: 35),
-
-                  // ==================================================
-                  // CREATE BUTTON
-                  // ==================================================
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton.icon(
-                      style:
-                          ElevatedButton.styleFrom(
-                        backgroundColor:
-                            Colors.indigo,
-                        foregroundColor:
-                            Colors.white,
-                        shape:
-                            RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(
-                            15,
-                          ),
-                        ),
-                      ),
-                      onPressed: isSaving
-                          ? null
-                          : createAssignment,
-                      icon: isSaving
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child:
-                                  CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color:
-                                    Colors.white,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.add_task,
-                            ),
-                      label: Text(
-                        isSaving
-                            ? selectedPdf != null
-                                ? 'Uploading & Saving...'
-                                : 'Saving...'
-                            : 'Create Assignment',
-                        style:
-                            const TextStyle(
-                          fontSize: 17,
-                          fontWeight:
-                              FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  // ==================================================
-                  // STORAGE NOTICE
-                  // ==================================================
-
-                  Text(
-                    selectedPdf != null
-                        ? 'Your PDF will be securely stored in Firebase Storage.'
-                        : 'PDF is optional. You can create an assignment without a PDF.',
-                    textAlign:
-                        TextAlign.center,
-                    style:
-                        const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
+      ],
+    ),
+    body: FutureBuilder<List<TeachingAssignment>>(
+      future: _courses,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(
+            child: Text('Assigned courses unavailable. Tap refresh.'),
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final courses = snapshot.data!;
+        if (courses.isEmpty) {
+          return const Center(
+            child: Text(
+              'No assigned courses. Ask your Mentor to save your class subjects.',
             ),
-    );
-  }
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            DropdownButtonFormField<TeachingAssignment>(
+              initialValue: _selected,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Class and subject'),
+              items: courses
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c,
+                      child: Text(
+                        '${c.className} · ${c.subjectName}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _busy ? null : (c) => setState(() => _selected = c),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _title,
+              enabled: !_busy,
+              maxLength: 150,
+              decoration: const InputDecoration(labelText: 'Assignment title'),
+            ),
+            TextField(
+              controller: _description,
+              enabled: !_busy,
+              maxLines: 5,
+              maxLength: 10000,
+              decoration: const InputDecoration(labelText: 'Instructions'),
+            ),
+            TextField(
+              controller: _marks,
+              enabled: !_busy,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Maximum marks'),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                _due == null
+                    ? 'Choose deadline'
+                    : '${DateFormat('dd MMM yyyy').format(_due!.add(const Duration(hours: 5, minutes: 30)))} · 11:59 PM IST',
+              ),
+              trailing: const Icon(Icons.calendar_month),
+              onTap: _busy ? null : _chooseDate,
+            ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _pick(false),
+              icon: const Icon(Icons.attach_file),
+              label: Text(_pdf?.name ?? 'Attach optional PDF (750 KB)'),
+            ),
+            TextButton(
+              onPressed: _busy ? null : () => _pick(true),
+              child: const Text('Browse all files'),
+            ),
+            if (_pdf != null)
+              TextButton(
+                onPressed: _busy ? null : () => setState(() => _pdf = null),
+                child: const Text('Remove attachment'),
+              ),
+            if (_error != null)
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : _publish,
+              child: Text(_busy ? 'Working...' : 'Publish assignment'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,8 +10,7 @@ class TeacherAnnouncementScreen extends StatefulWidget {
       _TeacherAnnouncementScreenState();
 }
 
-class _TeacherAnnouncementScreenState
-    extends State<TeacherAnnouncementScreen> {
+class _TeacherAnnouncementScreenState extends State<TeacherAnnouncementScreen> {
   final TextEditingController titleController = TextEditingController();
   final TextEditingController messageController = TextEditingController();
 
@@ -38,24 +38,14 @@ class _TeacherAnnouncementScreenState
   // Default expiry days
   int expiryDays = 7;
 
-  final List<int> dayOptions = [
-    1,
-    3,
-    7,
-    15,
-    30,
-    45,
-    60,
-  ];
+  final List<int> dayOptions = [1, 3, 7, 15, 30, 45, 60];
 
   Future<void> publishAnnouncement() async {
     if (titleController.text.trim().isEmpty ||
         messageController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Please fill all fields"),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please fill all fields")));
       return;
     }
 
@@ -66,20 +56,15 @@ class _TeacherAnnouncementScreenState
     final createdAt = Timestamp.now();
 
     final expiryAt = Timestamp.fromDate(
-      createdAt.toDate().add(
-        Duration(
-          days: expiryEnabled ? expiryDays : 7,
-        ),
-      ),
+      createdAt.toDate().add(Duration(days: expiryEnabled ? expiryDays : 7)),
     );
 
     final editableUntil = Timestamp.fromDate(
-      createdAt.toDate().add(
-        const Duration(hours: 1),
-      ),
+      createdAt.toDate().add(const Duration(hours: 1)),
     );
 
     await FirebaseFirestore.instance.collection("announcements").add({
+      'publisherUid': FirebaseAuth.instance.currentUser!.uid,
       "title": titleController.text.trim(),
       "message": messageController.text.trim(),
 
@@ -99,7 +84,7 @@ class _TeacherAnnouncementScreenState
       "category": selectedCategory,
 
       // Teacher Details
-      "teacherId": "teacher001",
+      "teacherId": FirebaseAuth.instance.currentUser!.uid,
       "teacherName": "Subject Teacher",
     });
 
@@ -117,9 +102,7 @@ class _TeacherAnnouncementScreenState
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Announcement Published Successfully"),
-      ),
+      const SnackBar(content: Text("Announcement Published Successfully")),
     );
   }
 
@@ -170,10 +153,7 @@ class _TeacherAnnouncementScreenState
                 border: OutlineInputBorder(),
               ),
               items: categories.map((category) {
-                return DropdownMenuItem(
-                  value: category,
-                  child: Text(category),
-                );
+                return DropdownMenuItem(value: category, child: Text(category));
               }).toList(),
               onChanged: (value) {
                 setState(() {
@@ -188,9 +168,7 @@ class _TeacherAnnouncementScreenState
             SwitchListTile(
               title: const Text(
                 "📌 Pin this announcement",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
                 "Pinned announcements always appear first for students",
@@ -207,9 +185,7 @@ class _TeacherAnnouncementScreenState
 
             // Expiry Switch
             SwitchListTile(
-              title: const Text(
-                "Enable Custom Expiry",
-              ),
+              title: const Text("Enable Custom Expiry"),
               subtitle: Text(
                 expiryEnabled
                     ? "Announcement expires after selected days"
@@ -231,10 +207,7 @@ class _TeacherAnnouncementScreenState
                   border: OutlineInputBorder(),
                 ),
                 items: dayOptions.map((day) {
-                  return DropdownMenuItem(
-                    value: day,
-                    child: Text("$day Days"),
-                  );
+                  return DropdownMenuItem(value: day, child: Text("$day Days"));
                 }).toList(),
                 onChanged: (value) {
                   setState(() {
@@ -251,15 +224,8 @@ class _TeacherAnnouncementScreenState
               child: ElevatedButton(
                 onPressed: isLoading ? null : publishAnnouncement,
                 child: isLoading
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                      )
-                    : const Text(
-                        "Publish",
-                        style: TextStyle(
-                          fontSize: 18,
-                        ),
-                      ),
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : const Text("Publish", style: TextStyle(fontSize: 18)),
               ),
             ),
           ],

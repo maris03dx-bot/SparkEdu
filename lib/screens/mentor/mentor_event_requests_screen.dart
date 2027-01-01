@@ -1,3 +1,4 @@
+import 'mentor_class_scope.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,25 +9,21 @@ class MentorEventRequestsScreen extends StatelessWidget {
     BuildContext context,
     String documentId,
     String status,
+    String classId,
   ) async {
     try {
-      await FirebaseFirestore.instance
-          .collection("event_requests")
-          .doc(documentId)
-          .update({
-        "mentorStatus": status,
-        "status": status == "Approved"
-            ? "Pending Dean Approval"
-            : "Rejected by Mentor",
-        "mentorReviewedAt": Timestamp.now(),
-      });
+      await mentorDecideRequest(
+        collection: 'event_requests',
+        documentId: documentId,
+        classId: classId,
+        decision: status,
+      );
 
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor:
-              status == "Approved" ? Colors.green : Colors.red,
+          backgroundColor: status == "Approved" ? Colors.green : Colors.red,
           content: Text(
             status == "Approved"
                 ? "Event approved. Sent for Dean approval."
@@ -55,9 +52,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(25),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
       builder: (sheetContext) {
         return Padding(
@@ -135,19 +130,14 @@ class MentorEventRequestsScreen extends StatelessWidget {
 
                 const Text(
                   "Description",
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
 
                 const SizedBox(height: 8),
 
                 Text(
                   data["description"] ?? "No description",
-                  style: const TextStyle(
-                    fontSize: 16,
-                  ),
+                  style: const TextStyle(fontSize: 16),
                 ),
 
                 const SizedBox(height: 30),
@@ -163,6 +153,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
                             context,
                             documentId,
                             "Rejected",
+                            mentorText(data["className"]),
                           );
                         },
                         icon: const Icon(Icons.close),
@@ -170,9 +161,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 15,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 15),
                         ),
                       ),
                     ),
@@ -188,6 +177,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
                             context,
                             documentId,
                             "Approved",
+                            mentorText(data["className"]),
                           );
                         },
                         icon: const Icon(Icons.check),
@@ -195,9 +185,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 15,
-                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 15),
                         ),
                       ),
                     ),
@@ -213,20 +201,13 @@ class MentorEventRequestsScreen extends StatelessWidget {
     );
   }
 
-  static Widget _detailRow(
-    IconData icon,
-    String title,
-    String value,
-  ) {
+  static Widget _detailRow(IconData icon, String title, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 15),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            icon,
-            color: Colors.blue,
-          ),
+          Icon(icon, color: Colors.blue),
 
           const SizedBox(width: 12),
 
@@ -236,10 +217,7 @@ class MentorEventRequestsScreen extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Colors.grey,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: Colors.grey, fontSize: 13),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -276,11 +254,10 @@ class MentorEventRequestsScreen extends StatelessWidget {
       final hour = date.hour == 0
           ? 12
           : date.hour > 12
-              ? date.hour - 12
-              : date.hour;
+          ? date.hour - 12
+          : date.hour;
 
-      final minute =
-          date.minute.toString().padLeft(2, '0');
+      final minute = date.minute.toString().padLeft(2, '0');
 
       final period = date.hour >= 12 ? "PM" : "AM";
 
@@ -296,164 +273,129 @@ class MentorEventRequestsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text("Event Requests"),
         centerTitle: true,
-        backgroundColor: Colors.blue,
+        backgroundColor: const Color(0xFF98602D),
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection("event_requests")
-            .where(
-              "mentorStatus",
-              isEqualTo: "Pending",
-            )
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  "Error loading requests:\n${snapshot.error}",
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          final requests =
-              snapshot.data?.docs ?? [];
-
-          if (requests.isEmpty) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment:
-                    MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.event_available,
-                    size: 80,
-                    color: Colors.grey,
+      body: MentorClassScope(
+        builder: (context, classId) => StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection("event_requests")
+              .where("className", isEqualTo: classId)
+              .where("mentorStatus", isEqualTo: "Pending")
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    "Error loading requests:\n${snapshot.error}",
+                    textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 15),
-                  Text(
-                    "No Pending Event Requests",
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    "New event proposals will appear here.",
-                    style: TextStyle(
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(15),
-            itemCount: requests.length,
-            itemBuilder: (context, index) {
-              final doc = requests[index];
-
-              final data =
-                  doc.data() as Map<String, dynamic>;
-
-              return Card(
-                elevation: 4,
-                margin:
-                    const EdgeInsets.only(bottom: 15),
-                child: ListTile(
-                  contentPadding:
-                      const EdgeInsets.all(15),
-
-                  leading: const CircleAvatar(
-                    backgroundColor: Colors.orange,
-                    radius: 25,
-                    child: Icon(
-                      Icons.event,
-                      color: Colors.white,
-                    ),
-                  ),
-
-                  title: Text(
-                    data["title"] ?? "Event",
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  subtitle: Padding(
-                    padding:
-                        const EdgeInsets.only(top: 8),
-                    child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          data["category"] ??
-                              "Category not specified",
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "Venue: ${data["venue"] ?? "Not specified"}",
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          "Student: ${data["studentName"] ?? "Student"}",
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding:
-                              const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.orange.shade50,
-                            borderRadius:
-                                BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            "Pending Approval",
-                            style: TextStyle(
-                              color: Colors.orange,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 18,
-                  ),
-
-                  onTap: () {
-                    showRequestDetails(
-                      context,
-                      doc.id,
-                      data,
-                    );
-                  },
                 ),
               );
-            },
-          );
-        },
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final requests = snapshot.data?.docs ?? [];
+
+            if (requests.isEmpty) {
+              return const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.event_available, size: 80, color: Colors.grey),
+                    SizedBox(height: 15),
+                    Text(
+                      "No Pending Event Requests",
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      "New event proposals will appear here.",
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.all(15),
+              itemCount: requests.length,
+              itemBuilder: (context, index) {
+                final doc = requests[index];
+
+                final data = doc.data() as Map<String, dynamic>;
+
+                return Card(
+                  elevation: 4,
+                  margin: const EdgeInsets.only(bottom: 15),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(15),
+
+                    leading: const CircleAvatar(
+                      backgroundColor: Colors.orange,
+                      radius: 25,
+                      child: Icon(Icons.event, color: Colors.white),
+                    ),
+
+                    title: Text(
+                      data["title"] ?? "Event",
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(data["category"] ?? "Category not specified"),
+                          const SizedBox(height: 4),
+                          Text("Venue: ${data["venue"] ?? "Not specified"}"),
+                          const SizedBox(height: 4),
+                          Text("Student: ${data["studentName"] ?? "Student"}"),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              "Pending Approval",
+                              style: TextStyle(
+                                color: Colors.orange,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+
+                    onTap: () {
+                      showRequestDetails(context, doc.id, data);
+                    },
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

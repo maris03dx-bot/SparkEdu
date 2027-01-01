@@ -1,3 +1,4 @@
+import '../../services/attendance_period_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,8 +17,7 @@ class AttendanceStudentsScreen extends StatefulWidget {
       _AttendanceStudentsScreenState();
 }
 
-class _AttendanceStudentsScreenState
-    extends State<AttendanceStudentsScreen> {
+class _AttendanceStudentsScreenState extends State<AttendanceStudentsScreen> {
   bool loading = true;
 
   List<Map<String, dynamic>> allStudents = [];
@@ -56,71 +56,49 @@ class _AttendanceStudentsScreenState
           .get();
 
       if (!sessionDoc.exists) {
-        throw Exception(
-          "Attendance session not found.",
-        );
+        throw Exception("Attendance session not found.");
       }
 
       final sessionData = sessionDoc.data();
 
       if (sessionData == null) {
-        throw Exception(
-          "Invalid attendance session.",
-        );
+        throw Exception("Invalid attendance session.");
       }
 
       // ========================================================
       // GET MAIN CLASS NAME
       // ========================================================
 
-      className = sessionData["className"]
-          ?.toString()
-          .trim();
+      className = sessionData["className"]?.toString().trim();
 
       // ========================================================
       // GET COMPATIBILITY FIELDS
       // ========================================================
 
-      department = sessionData["department"]
-          ?.toString()
-          .trim();
+      department = sessionData["department"]?.toString().trim();
 
-      year = sessionData["year"]
-          ?.toString()
-          .trim();
+      year = sessionData["year"]?.toString().trim();
 
-      section = sessionData["section"]
-          ?.toString()
-          .trim();
+      section = sessionData["section"]?.toString().trim();
 
       // ========================================================
       // GET SESSION INFORMATION
       // ========================================================
 
-      sessionTeacher = sessionData["teacher"]
-          ?.toString()
-          .trim();
+      sessionTeacher = sessionData["teacher"]?.toString().trim();
 
-      sessionDate = sessionData["date"]
-          ?.toString()
-          .trim();
+      sessionDate = sessionData["date"]?.toString().trim();
 
-      sessionTime = sessionData["time"]
-          ?.toString()
-          .trim();
+      sessionTime = sessionData["time"]?.toString().trim();
 
-      sessionSubject = sessionData["subject"]
-          ?.toString()
-          .trim();
+      sessionSubject = sessionData["subject"]?.toString().trim();
 
       // ========================================================
       // CLASS NAME IS REQUIRED
       // ========================================================
 
       if (className == null || className!.isEmpty) {
-        throw Exception(
-          "This attendance session does not have a Class Name.",
-        );
+        throw Exception("This attendance session does not have a Class Name.");
       }
 
       // ========================================================
@@ -153,14 +131,8 @@ class _AttendanceStudentsScreenState
 
       final usersSnapshot = await FirebaseFirestore.instance
           .collection("users")
-          .where(
-            "role",
-            isEqualTo: "Student",
-          )
-          .where(
-            "className",
-            isEqualTo: className,
-          )
+          .where("role", isEqualTo: "Student")
+          .where("className", isEqualTo: className)
           .get();
 
       allStudents = [];
@@ -172,17 +144,13 @@ class _AttendanceStudentsScreenState
         // VERIFY STUDENT CLASS
         // ======================================================
 
-        final studentClassName = data["className"]
-            ?.toString()
-            .trim();
+        final studentClassName = data["className"]?.toString().trim();
 
-        if (studentClassName == null ||
-            studentClassName.isEmpty) {
+        if (studentClassName == null || studentClassName.isEmpty) {
           continue;
         }
 
-        if (studentClassName.toUpperCase() !=
-            className!.toUpperCase()) {
+        if (studentClassName.toUpperCase() != className!.toUpperCase()) {
           continue;
         }
 
@@ -190,9 +158,7 @@ class _AttendanceStudentsScreenState
         // REGISTER NO ONLY
         // ======================================================
 
-        final registerNo = data["registerNo"]
-            ?.toString()
-            .trim();
+        final registerNo = data["registerNo"]?.toString().trim();
 
         if (registerNo == null || registerNo.isEmpty) {
           continue;
@@ -209,14 +175,11 @@ class _AttendanceStudentsScreenState
 
           "className": studentClassName,
 
-          "department":
-              data["department"] ?? department,
+          "department": data["department"] ?? department,
 
-          "year":
-              data["year"] ?? year,
+          "year": data["year"] ?? year,
 
-          "section":
-              data["section"] ?? section,
+          "section": data["section"] ?? section,
         });
       }
 
@@ -225,11 +188,8 @@ class _AttendanceStudentsScreenState
       // ========================================================
 
       allStudents.sort(
-        (a, b) => a["studentId"]
-            .toString()
-            .compareTo(
-              b["studentId"].toString(),
-            ),
+        (a, b) =>
+            a["studentId"].toString().compareTo(b["studentId"].toString()),
       );
 
       // ========================================================
@@ -238,10 +198,7 @@ class _AttendanceStudentsScreenState
 
       final attendanceSnapshot = await FirebaseFirestore.instance
           .collection("attendance")
-          .where(
-            "sessionId",
-            isEqualTo: widget.sessionId,
-          )
+          .where("sessionId", isEqualTo: widget.sessionId)
           .get();
 
       attendanceMap = {};
@@ -255,9 +212,7 @@ class _AttendanceStudentsScreenState
           continue;
         }
 
-        final attendanceClassName = data["className"]
-            ?.toString()
-            .trim();
+        final attendanceClassName = data["className"]?.toString().trim();
 
         // ======================================================
         // CLASS SAFETY CHECK
@@ -266,13 +221,11 @@ class _AttendanceStudentsScreenState
         if (attendanceClassName != null &&
             attendanceClassName.isNotEmpty &&
             className != null &&
-            attendanceClassName.toUpperCase() !=
-                className!.toUpperCase()) {
+            attendanceClassName.toUpperCase() != className!.toUpperCase()) {
           continue;
         }
 
-        attendanceMap[
-            studentId.toString()] = data;
+        attendanceMap[studentId.toString()] = data;
       }
 
       if (mounted) {
@@ -288,12 +241,7 @@ class _AttendanceStudentsScreenState
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Error: $e",
-          ),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text("Error: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -302,12 +250,8 @@ class _AttendanceStudentsScreenState
   // MARK STUDENT ABSENT MANUALLY
   // ============================================================
 
-  Future<void> markAbsent(
-    Map<String, dynamic> student,
-  ) async {
-    final studentId = student["studentId"]
-        .toString()
-        .trim();
+  Future<void> markAbsent(Map<String, dynamic> student) async {
+    final studentId = student["studentId"].toString().trim();
 
     if (studentId.isEmpty) {
       return;
@@ -320,9 +264,7 @@ class _AttendanceStudentsScreenState
     if (attendanceMap.containsKey(studentId)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            "Attendance already recorded.",
-          ),
+          content: Text("Attendance already recorded."),
           backgroundColor: Colors.orange,
         ),
       );
@@ -333,20 +275,15 @@ class _AttendanceStudentsScreenState
     // VERIFY STUDENT CLASS
     // ==========================================================
 
-    final studentClassName = student["className"]
-        ?.toString()
-        .trim();
+    final studentClassName = student["className"]?.toString().trim();
 
     if (studentClassName == null ||
         studentClassName.isEmpty ||
         className == null ||
-        studentClassName.toUpperCase() !=
-            className!.toUpperCase()) {
+        studentClassName.toUpperCase() != className!.toUpperCase()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            "Student does not belong to this class.",
-          ),
+          content: Text("Student does not belong to this class."),
           backgroundColor: Colors.red,
         ),
       );
@@ -354,75 +291,62 @@ class _AttendanceStudentsScreenState
     }
 
     try {
-      final attendanceId =
-          "${studentId}_${widget.sessionId}";
+      final attendanceId = "${studentId}_${widget.sessionId}";
+
+      final periodData = await AttendancePeriodService.loadPeriod(
+        widget.sessionId,
+      );
 
       await FirebaseFirestore.instance
           .collection("attendance")
           .doc(attendanceId)
           .set({
-        "attendanceId": attendanceId,
+            ...periodData,
+            "attendanceId": attendanceId,
 
-        "sessionId": widget.sessionId,
+            "sessionId": widget.sessionId,
 
-        // ======================================================
-        // STUDENT INFORMATION
-        // ======================================================
+            // ======================================================
+            // STUDENT INFORMATION
+            // ======================================================
+            "studentId": studentId,
 
-        "studentId": studentId,
+            "studentName": student["name"] ?? "Student",
 
-        "studentName":
-            student["name"] ?? "Student",
+            "studentUid": student["uid"],
 
-        "studentUid":
-            student["uid"],
+            // ======================================================
+            // MAIN CLASS FIELD
+            // ======================================================
+            "className": studentClassName,
 
-        // ======================================================
-        // MAIN CLASS FIELD
-        // ======================================================
+            // ======================================================
+            // COMPATIBILITY FIELDS
+            // ======================================================
+            "department": student["department"] ?? department,
 
-        "className":
-            studentClassName,
+            "year": student["year"] ?? year,
 
-        // ======================================================
-        // COMPATIBILITY FIELDS
-        // ======================================================
+            "section": student["section"] ?? section,
 
-        "department":
-            student["department"] ?? department,
+            // ======================================================
+            // SESSION INFORMATION
+            // ======================================================
+            "subject": sessionSubject ?? widget.subject,
 
-        "year":
-            student["year"] ?? year,
+            "teacher": sessionTeacher ?? "",
 
-        "section":
-            student["section"] ?? section,
+            "date": sessionDate ?? "",
 
-        // ======================================================
-        // SESSION INFORMATION
-        // ======================================================
+            "time": sessionTime ?? "",
 
-        "subject":
-            sessionSubject ??
-                widget.subject,
+            // ======================================================
+            // ATTENDANCE STATUS
+            // ======================================================
+            "status": "Absent",
 
-        "teacher":
-            sessionTeacher ?? "",
-
-        "date":
-            sessionDate ?? "",
-
-        "time":
-            sessionTime ?? "",
-
-        // ======================================================
-        // ATTENDANCE STATUS
-        // ======================================================
-
-        "status": "Absent",
-
-        "createdAt":
-            Timestamp.now(),
-      });
+            "createdAt": Timestamp.now(),
+          });
 
       await loadAttendance();
 
@@ -430,9 +354,7 @@ class _AttendanceStudentsScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "${student["name"]} marked Absent",
-          ),
+          content: Text("${student["name"]} marked Absent"),
           backgroundColor: Colors.red,
         ),
       );
@@ -440,12 +362,7 @@ class _AttendanceStudentsScreenState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Failed: $e",
-          ),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text("Failed: $e"), backgroundColor: Colors.red),
       );
     }
   }
@@ -462,9 +379,7 @@ class _AttendanceStudentsScreenState
           title: Text(widget.subject),
           backgroundColor: Colors.blue,
         ),
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
 
@@ -476,14 +391,11 @@ class _AttendanceStudentsScreenState
     // ============================================================
 
     for (final student in allStudents) {
-      final studentId = student["studentId"]
-          .toString();
+      final studentId = student["studentId"].toString();
 
-      final attendance =
-          attendanceMap[studentId];
+      final attendance = attendanceMap[studentId];
 
-      if (attendance != null &&
-          attendance["status"] == "Present") {
+      if (attendance != null && attendance["status"] == "Present") {
         presentCount++;
       } else {
         absentCount++;
@@ -525,9 +437,7 @@ class _AttendanceStudentsScreenState
                       ),
                     ),
 
-                    const SizedBox(
-                      height: 15,
-                    ),
+                    const SizedBox(height: 15),
 
                     Text(
                       "${percentage.toStringAsFixed(0)}%",
@@ -538,29 +448,14 @@ class _AttendanceStudentsScreenState
                       ),
                     ),
 
-                    const SizedBox(
-                      height: 15,
-                    ),
+                    const SizedBox(height: 15),
 
                     Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceEvenly,
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _summaryBox(
-                          "Total",
-                          totalCount,
-                          Colors.blue,
-                        ),
-                        _summaryBox(
-                          "Present",
-                          presentCount,
-                          Colors.green,
-                        ),
-                        _summaryBox(
-                          "Absent",
-                          absentCount,
-                          Colors.red,
-                        ),
+                        _summaryBox("Total", totalCount, Colors.blue),
+                        _summaryBox("Present", presentCount, Colors.green),
+                        _summaryBox("Absent", absentCount, Colors.red),
                       ],
                     ),
                   ],
@@ -568,21 +463,17 @@ class _AttendanceStudentsScreenState
               ),
             ),
 
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
 
             // ==================================================
             // CLASS INFORMATION
             // ==================================================
-
             Card(
               color: Colors.blue.shade50,
               child: Padding(
                 padding: const EdgeInsets.all(15),
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
                       "Class Information",
@@ -592,152 +483,116 @@ class _AttendanceStudentsScreenState
                       ),
                     ),
 
-                    const SizedBox(
-                      height: 10,
-                    ),
+                    const SizedBox(height: 10),
 
                     Text(
                       "Class Name : "
                       "${className ?? "Not available"}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     Text(
                       "Department : "
                       "${department ?? "Not available"}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     Text(
                       "Year : "
                       "${year ?? "Not available"}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
 
                     Text(
                       "Section : "
                       "${section ?? "Not available"}",
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 15,
-            ),
+            const SizedBox(height: 15),
 
             // ==================================================
             // STUDENT LIST
             // ==================================================
-
             if (allStudents.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(30),
                 child: Center(
                   child: Text(
                     "No students found for this class.",
-                    style: TextStyle(
-                      fontSize: 18,
-                    ),
+                    style: TextStyle(fontSize: 18),
                     textAlign: TextAlign.center,
                   ),
                 ),
               ),
 
-            ...allStudents.map(
-              (student) {
-                final studentId =
-                    student["studentId"].toString();
+            ...allStudents.map((student) {
+              final studentId = student["studentId"].toString();
 
-                final attendance =
-                    attendanceMap[studentId];
+              final attendance = attendanceMap[studentId];
 
-                final bool isPresent =
-                    attendance != null &&
-                        attendance["status"] ==
-                            "Present";
+              final bool isPresent =
+                  attendance != null && attendance["status"] == "Present";
 
-                return Card(
-                  elevation: 4,
-                  margin: const EdgeInsets.only(
-                    bottom: 12,
+              return Card(
+                elevation: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: isPresent ? Colors.green : Colors.red,
+                    child: Icon(
+                      isPresent ? Icons.check : Icons.close,
+                      color: Colors.white,
+                    ),
                   ),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor:
-                          isPresent
-                              ? Colors.green
-                              : Colors.red,
-                      child: Icon(
-                        isPresent
-                            ? Icons.check
-                            : Icons.close,
-                        color: Colors.white,
-                      ),
+
+                  title: Text(
+                    student["name"].toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
                     ),
-
-                    title: Text(
-                      student["name"].toString(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 17,
-                      ),
-                    ),
-
-                    subtitle: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Register No : "
-                          "${student["studentId"]}",
-                        ),
-
-                        Text(
-                          "Status : "
-                          "${isPresent ? "Present" : "Absent"}",
-                          style: TextStyle(
-                            color: isPresent
-                                ? Colors.green
-                                : Colors.red,
-                            fontWeight:
-                                FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    trailing: isPresent
-                        ? const Icon(
-                            Icons.check_circle,
-                            color: Colors.green,
-                            size: 30,
-                          )
-                        : IconButton(
-                            tooltip:
-                                "Mark Absent",
-                            icon: const Icon(
-                              Icons.person_off,
-                              color: Colors.red,
-                            ),
-                            onPressed: () {
-                              markAbsent(student);
-                            },
-                          ),
                   ),
-                );
-              },
-            ),
+
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Register No : "
+                        "${student["studentId"]}",
+                      ),
+
+                      Text(
+                        "Status : "
+                        "${isPresent ? "Present" : "Absent"}",
+                        style: TextStyle(
+                          color: isPresent ? Colors.green : Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  trailing: isPresent
+                      ? const Icon(
+                          Icons.check_circle,
+                          color: Colors.green,
+                          size: 30,
+                        )
+                      : IconButton(
+                          tooltip: "Mark Absent",
+                          icon: const Icon(Icons.person_off, color: Colors.red),
+                          onPressed: () {
+                            markAbsent(student);
+                          },
+                        ),
+                ),
+              );
+            }),
           ],
         ),
       ),
@@ -748,11 +603,7 @@ class _AttendanceStudentsScreenState
   // SUMMARY BOX
   // ============================================================
 
-  Widget _summaryBox(
-    String title,
-    int value,
-    Color color,
-  ) {
+  Widget _summaryBox(String title, int value, Color color) {
     return Column(
       children: [
         Text(
@@ -763,12 +614,7 @@ class _AttendanceStudentsScreenState
             color: color,
           ),
         ),
-        Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       ],
     );
   }

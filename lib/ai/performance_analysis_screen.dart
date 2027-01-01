@@ -352,7 +352,7 @@ class _AttendanceScreen extends StatelessWidget {
             ),
           ),
           _note(
-            'Formula: (present + late) / (present + late + absent + leave). This is a recorded-attendance indicator, not a verified institutional eligibility calculation. UID-linked records only. ${a.ignored} invalid or duplicate records excluded.',
+            'Formula: present / (present + late + absent + leave). This is a recorded-attendance indicator, not a verified institutional eligibility calculation. UID-linked records only. ${a.ignored} invalid or duplicate records excluded.',
           ),
         ],
       ],

@@ -1,919 +1,318 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+const _paper = Color(0xFFF7F2F8);
+const _ink = Color(0xFF382D3E);
+const _plum = Color(0xFF754566);
+const _line = Color(0xFFDCCFDF);
 
 class LeaveStatusScreen extends StatelessWidget {
   const LeaveStatusScreen({super.key});
 
-  // ============================================================
-  // GET CURRENT STUDENT PROFILE
-  // ============================================================
+  @override
+  Widget build(BuildContext context) => StreamBuilder<User?>(
+    stream: FirebaseAuth.instance.authStateChanges(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      final user = snapshot.data;
+      if (user == null) {
+        return Scaffold(
+          appBar: AppBar(title: const Text('Leave history')),
+          body: const Center(child: Text('Sign in to continue.')),
+        );
+      }
+      return _LeaveHistoryV2(key: ValueKey(user.uid), uid: user.uid);
+    },
+  );
+}
 
-  Future<Map<String, dynamic>?> getStudentProfile() async {
-    final user = FirebaseAuth.instance.currentUser;
+class _LeaveHistoryV2 extends StatefulWidget {
+  const _LeaveHistoryV2({super.key, required this.uid});
+  final String uid;
+  @override
+  State<_LeaveHistoryV2> createState() => _LeaveHistoryV2State();
+}
 
-    if (user == null) {
-      return null;
-    }
-
-    final query = await FirebaseFirestore.instance
-        .collection("users")
-        .where(
-          "uid",
-          isEqualTo: user.uid,
-        )
-        .limit(1)
-        .get();
-
-    if (query.docs.isEmpty) {
-      return null;
-    }
-
-    return query.docs.first.data();
+class _LeaveHistoryV2State extends State<_LeaveHistoryV2> {
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _current;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> _legacy;
+  String _filter = 'All';
+  @override
+  void initState() {
+    super.initState();
+    _connect();
   }
 
-  // ============================================================
-  // STATUS COLOR
-  // ============================================================
+  void _connect() {
+    final ref = FirebaseFirestore.instance.collection('leave_requests');
+    _current = ref
+        .where('studentUid', isEqualTo: widget.uid)
+        .snapshots(includeMetadataChanges: true);
+    _legacy = ref
+        .where('studentId', isEqualTo: widget.uid)
+        .snapshots(includeMetadataChanges: true);
+  }
 
-  Color statusColor(String status) {
-    switch (status) {
-      case "Approved":
-        return Colors.green;
-
-      case "Rejected":
-        return Colors.red;
-
+  String _s(Object? value) => value?.toString().trim() ?? '';
+  String _status(Map<String, dynamic> d) {
+    switch (_s(d['status']).toLowerCase()) {
+      case 'approved':
+        return 'Approved';
+      case 'rejected':
+        return 'Rejected';
+      case 'pending':
+        return 'Pending';
       default:
-        return Colors.orange;
+        return 'Unknown';
     }
   }
 
-  // ============================================================
-  // STATUS ICON
-  // ============================================================
-
-  IconData statusIcon(String status) {
+  int _time(Object? v) => v is Timestamp ? v.millisecondsSinceEpoch : 0;
+  String _date(Object? v, {bool time = false}) => v is Timestamp
+      ? DateFormat(
+          time ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy',
+        ).format(v.toDate())
+      : 'Not recorded';
+  Color _color(String status) {
     switch (status) {
-      case "Approved":
-        return Icons.check_circle;
-
-      case "Rejected":
-        return Icons.cancel;
-
+      case 'Approved':
+        return const Color(0xFF21734E);
+      case 'Rejected':
+        return const Color(0xFFA33140);
+      case 'Pending':
+        return const Color(0xFF8A570C);
       default:
-        return Icons.pending;
+        return _plum;
     }
   }
 
-  // ============================================================
-  // DATE ROW
-  // ============================================================
-
-  Widget dateRow({
-    required IconData icon,
-    required String label,
-    required String date,
-  }) {
-    return Row(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
-      children: [
-        Icon(
-          icon,
-          size: 20,
-          color: Colors.blue,
-        ),
-
-        const SizedBox(width: 10),
-
-        Text(
-          label,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
+  Widget _entry(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data();
+    final status = _status(d);
+    final color = _color(status);
+    final reason = _s(d['reason']);
+    final submitted = doc.metadata.hasPendingWrites
+        ? 'Waiting for sync'
+        : _date(d['createdAt'], time: true);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Icon(
+                  status == 'Approved'
+                      ? Icons.check
+                      : status == 'Rejected'
+                      ? Icons.close
+                      : Icons.schedule,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+              Container(width: 2, height: 80, color: _line),
+            ],
           ),
-        ),
-
-        const SizedBox(width: 4),
-
-        Expanded(
-          child: Text(
-            date,
-            softWrap: true,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${_date(d['fromDate'])} - ${_date(d['toDate'])}',
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  reason.isEmpty ? 'No reason recorded' : reason,
+                  style: const TextStyle(color: _ink, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Submitted: $submitted',
+                  style: const TextStyle(color: _ink, fontSize: 12),
+                ),
+                if (status == 'Approved' || status == 'Rejected')
+                  Text(
+                    'Decision: ${_date(d['updatedAt'], time: true)}',
+                    style: const TextStyle(color: _ink, fontSize: 12),
+                  ),
+                if (status == 'Pending')
+                  const Text(
+                    'Awaiting Mentor decision',
+                    style: TextStyle(color: _ink, fontSize: 12),
+                  ),
+                if (_s(d['letterImage']).isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.attachment, color: _plum, size: 16),
+                        SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            'Supporting letter attached',
+                            style: TextStyle(fontSize: 12, color: _plum),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                const Divider(color: _line),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  // ============================================================
-  // BUILD
-  // ============================================================
-
-  @override
-  Widget build(BuildContext context) {
-    final user =
-        FirebaseAuth.instance.currentUser;
-
-    final screenWidth =
-        MediaQuery.of(context).size.width;
-
-    final double titleSize =
-        screenWidth < 360 ? 18 : 20;
-
-    final double bodySize =
-        screenWidth < 360 ? 13 : 14;
-
-    if (user == null) {
-      return const Scaffold(
-        body: Center(
-          child: Text(
-            "Please login first.",
-            style: TextStyle(
-              fontSize: 18,
-            ),
+  Widget _body(
+    AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> a,
+    AsyncSnapshot<QuerySnapshot<Map<String, dynamic>>> b,
+  ) {
+    if (a.hasError || b.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Unable to load all leave requests. Check your connection or permissions.',
+                textAlign: TextAlign.center,
+              ),
+              TextButton(
+                onPressed: () => setState(_connect),
+                child: const Text('Retry'),
+              ),
+            ],
           ),
         ),
       );
     }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "My Leave Status",
+    if (!a.hasData || !b.hasData) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final map = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    for (final doc in [...b.data!.docs, ...a.data!.docs]) {
+      final d = doc.data();
+      final owner = _s(d['studentUid']);
+      if (owner == widget.uid ||
+          (owner.isEmpty && d['studentId'] == widget.uid)) {
+        map[doc.id] = doc;
+      }
+    }
+    final docs = map.values.toList()
+      ..sort(
+        (x, y) => _time(
+          y.data()['createdAt'],
+        ).compareTo(_time(x.data()['createdAt'])),
+      );
+    final visible = docs
+        .where((d) => _filter == 'All' || _status(d.data()) == _filter)
+        .toList();
+    final cached = a.data!.metadata.isFromCache || b.data!.metadata.isFromCache;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      children: [
+        const Text(
+          'APPLICATION JOURNAL',
+          style: TextStyle(
+            color: _plum,
+            fontSize: 11,
+            letterSpacing: 2,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        centerTitle: true,
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
-
-      body: SafeArea(
-        child: FutureBuilder<Map<String, dynamic>?>(
-          future: getStudentProfile(),
-
-          builder: (
-            context,
-            profileSnapshot,
-          ) {
-            // ==================================================
-            // PROFILE LOADING
-            // ==================================================
-
-            if (profileSnapshot.connectionState ==
-                ConnectionState.waiting) {
-              return const Center(
-                child:
-                    CircularProgressIndicator(),
-              );
-            }
-
-            // ==================================================
-            // PROFILE ERROR
-            // ==================================================
-
-            if (profileSnapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding:
-                      const EdgeInsets.all(20),
-                  child: Text(
-                    "Error loading profile:\n\n"
-                    "${profileSnapshot.error}",
-                    textAlign:
-                        TextAlign.center,
-                  ),
-                ),
-              );
-            }
-
-            final profile =
-                profileSnapshot.data;
-
-            if (profile == null) {
-              return const Center(
-                child: Text(
-                  "Student profile not found.",
-                  style: TextStyle(
-                    fontSize: 18,
-                  ),
-                ),
-              );
-            }
-
-            // ==================================================
-            // REAL STUDENT NAME
-            // ==================================================
-
-            final String studentName =
-                profile["name"]
-                            ?.toString()
-                            .trim()
-                            .isNotEmpty ==
-                        true
-                    ? profile["name"]
-                        .toString()
-                        .trim()
-                    : "Student";
-
-            // ==================================================
-            // REGISTER NUMBER
-            // ==================================================
-
-            final String registerNo =
-                profile["registerNo"]
-                            ?.toString()
-                            .trim()
-                            .isNotEmpty ==
-                        true
-                    ? profile["registerNo"]
-                        .toString()
-                        .trim()
-                    : "Not available";
-
-            // ==================================================
-            // LEAVE REQUEST STREAM
-            // ==================================================
-
-            return StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection("leave_requests")
-                  .where(
-                    "studentId",
-                    isEqualTo: user.uid,
-                  )
-                  .snapshots(),
-
-              builder: (
-                context,
-                snapshot,
-              ) {
-                // =================================================
-                // ERROR
-                // =================================================
-
-                if (snapshot.hasError) {
-                  return Center(
-                    child: SingleChildScrollView(
-                      padding:
-                          const EdgeInsets.all(20),
-                      child: Text(
-                        "Error loading leave status:\n\n"
-                        "${snapshot.error}",
-                        textAlign:
-                            TextAlign.center,
-                        style: TextStyle(
-                          fontSize:
-                              bodySize,
-                          color:
-                              Colors.red,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-
-                // =================================================
-                // LOADING
-                // =================================================
-
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child:
-                        CircularProgressIndicator(),
-                  );
-                }
-
-                final requests =
-                    snapshot.data?.docs ?? [];
-
-                // =================================================
-                // NO REQUESTS
-                // =================================================
-
-                if (requests.isEmpty) {
-                  return Center(
-                    child:
-                        SingleChildScrollView(
-                      padding:
-                          const EdgeInsets.all(25),
-                      child:
-                          Column(
-                        mainAxisAlignment:
-                            MainAxisAlignment
-                                .center,
-                        children: [
-                          CircleAvatar(
-                            radius: 35,
-                            backgroundColor:
-                                Colors.blue
-                                    .withValues(
-                              alpha: 0.1,
-                            ),
-                            child:
-                                const Icon(
-                              Icons.person,
-                              size: 38,
-                              color:
-                                  Colors.blue,
-                            ),
-                          ),
-
-                          const SizedBox(
-                            height: 12,
-                          ),
-
-                          Text(
-                            studentName,
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                const TextStyle(
-                              fontSize: 18,
-                              fontWeight:
-                                  FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(
-                            height: 4,
-                          ),
-
-                          Text(
-                            "Register No: $registerNo",
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                const TextStyle(
-                              color:
-                                  Colors.grey,
-                            ),
-                          ),
-
-                          const SizedBox(
-                            height: 25,
-                          ),
-
-                          Icon(
-                            Icons.event_busy,
-                            size: 70,
-                            color:
-                                Colors.grey.shade400,
-                          ),
-
-                          const SizedBox(
-                            height: 15,
-                          ),
-
-                          Text(
-                            "No Leave Requests",
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                TextStyle(
-                              fontSize:
-                                  titleSize,
-                              fontWeight:
-                                  FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(
-                            height: 8,
-                          ),
-
-                          Text(
-                            "Your submitted leave requests "
-                            "will appear here.",
-                            textAlign:
-                                TextAlign.center,
-                            style:
-                                TextStyle(
-                              fontSize:
-                                  bodySize,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                // =================================================
-                // SORT REQUESTS NEWEST FIRST
-                // =================================================
-
-                final sortedRequests =
-                    requests.toList();
-
-                sortedRequests.sort(
-                  (a, b) {
-                    final aData =
-                        a.data()
-                            as Map<String, dynamic>;
-
-                    final bData =
-                        b.data()
-                            as Map<String, dynamic>;
-
-                    final aTime =
-                        aData["createdAt"];
-
-                    final bTime =
-                        bData["createdAt"];
-
-                    if (aTime is Timestamp &&
-                        bTime is Timestamp) {
-                      return bTime.compareTo(
-                        aTime,
-                      );
-                    }
-
-                    return 0;
-                  },
-                );
-
-                // =================================================
-                // REQUEST LIST
-                // =================================================
-
-                return ListView.builder(
-                  padding:
-                      const EdgeInsets.all(15),
-
-                  itemCount:
-                      sortedRequests.length,
-
-                  itemBuilder:
-                      (context, index) {
-                    final doc =
-                        sortedRequests[index];
-
-                    final data =
-                        doc.data()
-                            as Map<String,
-                                dynamic>;
-
-                    // =============================================
-                    // STATUS
-                    // =============================================
-
-                    final String status =
-                        data["status"]
-                                ?.toString()
-                                .trim()
-                                .isNotEmpty ==
-                            true
-                        ? data["status"]
-                            .toString()
-                            .trim()
-                        : "Pending";
-
-                    // =============================================
-                    // REASON
-                    // =============================================
-
-                    final String reason =
-                        data["reason"]
-                                ?.toString()
-                                .trim()
-                                .isNotEmpty ==
-                            true
-                        ? data["reason"]
-                            .toString()
-                            .trim()
-                        : "No reason provided";
-
-                    // =============================================
-                    // FROM DATE
-                    // =============================================
-
-                    DateTime? fromDate;
-
-                    if (data["fromDate"]
-                        is Timestamp) {
-                      fromDate =
-                          (data["fromDate"]
-                                  as Timestamp)
-                              .toDate();
-                    }
-
-                    // =============================================
-                    // TO DATE
-                    // =============================================
-
-                    DateTime? toDate;
-
-                    if (data["toDate"]
-                        is Timestamp) {
-                      toDate =
-                          (data["toDate"]
-                                  as Timestamp)
-                              .toDate();
-                    }
-
-                    // =============================================
-                    // CREATED DATE
-                    // =============================================
-
-                    DateTime? createdAt;
-
-                    if (data["createdAt"]
-                        is Timestamp) {
-                      createdAt =
-                          (data["createdAt"]
-                                  as Timestamp)
-                              .toDate();
-                    }
-
-                    // =============================================
-                    // DATE TEXT
-                    // =============================================
-
-                    final String fromDateText =
-                        fromDate == null
-                            ? "Not specified"
-                            : DateFormat(
-                                "dd MMM yyyy",
-                              ).format(
-                                fromDate,
-                              );
-
-                    final String toDateText =
-                        toDate == null
-                            ? "Not specified"
-                            : DateFormat(
-                                "dd MMM yyyy",
-                              ).format(
-                                toDate,
-                              );
-
-                    final Color color =
-                        statusColor(
-                      status,
-                    );
-
-                    // =============================================
-                    // CARD
-                    // =============================================
-
-                    return Card(
-                      elevation: 4,
-
-                      margin:
-                          const EdgeInsets.only(
-                        bottom: 15,
-                      ),
-
-                      shape:
-                          RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(
-                          15,
-                        ),
-                      ),
-
-                      child: Padding(
-                        padding:
-                            const EdgeInsets.all(
-                          16,
-                        ),
-
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment
-                                  .start,
-
-                          children: [
-                            // =====================================
-                            // STUDENT HEADER
-                            // =====================================
-
-                            Container(
-                              width:
-                                  double.infinity,
-
-                              padding:
-                                  const EdgeInsets
-                                      .all(12),
-
-                              decoration:
-                                  BoxDecoration(
-                                color: Colors.blue
-                                    .withValues(
-                                  alpha: 0.06,
-                                ),
-
-                                borderRadius:
-                                    BorderRadius
-                                        .circular(
-                                  12,
-                                ),
-                              ),
-
-                              child: Row(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment
-                                        .start,
-
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor:
-                                        Colors.blue,
-                                    child:
-                                        const Icon(
-                                      Icons.person,
-                                      color:
-                                          Colors.white,
-                                    ),
-                                  ),
-
-                                  const SizedBox(
-                                    width: 12,
-                                  ),
-
-                                  Expanded(
-                                    child:
-                                        Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment
-                                              .start,
-                                      children: [
-                                        Text(
-                                          studentName,
-                                          maxLines:
-                                              2,
-                                          overflow:
-                                              TextOverflow
-                                                  .ellipsis,
-                                          style:
-                                              const TextStyle(
-                                            fontSize:
-                                                18,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                        ),
-
-                                        const SizedBox(
-                                          height: 3,
-                                        ),
-
-                                        Text(
-                                          "Register No: "
-                                          "$registerNo",
-                                          style:
-                                              const TextStyle(
-                                            color:
-                                                Colors.grey,
-                                            fontSize:
-                                                13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(
-                              height: 18,
-                            ),
-
-                            // =====================================
-                            // LEAVE REQUEST TITLE
-                            // =====================================
-
-                            Text(
-                              "Leave Request",
-                              style:
-                                  TextStyle(
-                                fontSize:
-                                    titleSize,
-                                fontWeight:
-                                    FontWeight
-                                        .bold,
-                              ),
-                            ),
-
-                            const SizedBox(
-                              height: 14,
-                            ),
-
-                            // =====================================
-                            // REASON
-                            // =====================================
-
-                            const Text(
-                              "Reason",
-                              style:
-                                  TextStyle(
-                                fontWeight:
-                                    FontWeight
-                                        .bold,
-                                fontSize:
-                                    15,
-                              ),
-                            ),
-
-                            const SizedBox(
-                              height: 6,
-                            ),
-
-                            Container(
-                              width:
-                                  double.infinity,
-
-                              padding:
-                                  const EdgeInsets
-                                      .all(12),
-
-                              decoration:
-                                  BoxDecoration(
-                                color: Colors
-                                    .grey
-                                    .withValues(
-                                  alpha: 0.06,
-                                ),
-
-                                borderRadius:
-                                    BorderRadius
-                                        .circular(
-                                  10,
-                                ),
-                              ),
-
-                              child: Text(
-                                reason,
-                                softWrap:
-                                    true,
-                                style:
-                                    TextStyle(
-                                  fontSize:
-                                      bodySize,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(
-                              height: 15,
-                            ),
-
-                            // =====================================
-                            // FROM DATE
-                            // =====================================
-
-                            dateRow(
-                              icon: Icons
-                                  .calendar_today,
-                              label: "From:",
-                              date:
-                                  fromDateText,
-                            ),
-
-                            const SizedBox(
-                              height: 10,
-                            ),
-
-                            // =====================================
-                            // TO DATE
-                            // =====================================
-
-                            dateRow(
-                              icon:
-                                  Icons.event,
-                              label: "To:",
-                              date:
-                                  toDateText,
-                            ),
-
-                            if (createdAt !=
-                                null) ...[
-                              const SizedBox(
-                                height: 10,
-                              ),
-
-                              Row(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment
-                                        .start,
-                                children: [
-                                  const Icon(
-                                    Icons
-                                        .access_time,
-                                    size: 19,
-                                    color:
-                                        Colors.grey,
-                                  ),
-
-                                  const SizedBox(
-                                    width: 10,
-                                  ),
-
-                                  Expanded(
-                                    child: Text(
-                                      "Submitted: "
-                                      "${DateFormat(
-                                        "dd MMM yyyy • hh:mm a",
-                                      ).format(
-                                        createdAt,
-                                      )}",
-                                      style:
-                                          const TextStyle(
-                                        fontSize:
-                                            12,
-                                        color:
-                                            Colors.grey,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-
-                            const SizedBox(
-                              height: 18,
-                            ),
-
-                            // =====================================
-                            // STATUS
-                            // =====================================
-
-                            Container(
-                              width:
-                                  double.infinity,
-
-                              padding:
-                                  const EdgeInsets
-                                      .all(12),
-
-                              decoration:
-                                  BoxDecoration(
-                                color:
-                                    color.withValues(
-                                  alpha: 0.1,
-                                ),
-
-                                borderRadius:
-                                    BorderRadius
-                                        .circular(
-                                  10,
-                                ),
-                              ),
-
-                              child: Row(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment
-                                        .start,
-                                children: [
-                                  Icon(
-                                    statusIcon(
-                                      status,
-                                    ),
-                                    color:
-                                        color,
-                                  ),
-
-                                  const SizedBox(
-                                    width: 10,
-                                  ),
-
-                                  Expanded(
-                                    child:
-                                        Text(
-                                      "Status: "
-                                      "$status",
-                                      softWrap:
-                                          true,
-                                      style:
-                                          TextStyle(
-                                        color:
-                                            color,
-                                        fontWeight:
-                                            FontWeight
-                                                .bold,
-                                        fontSize:
-                                            16,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            );
-          },
+        const SizedBox(height: 10),
+        const Text(
+          'Your leave history',
+          style: TextStyle(
+            fontSize: 32,
+            color: _ink,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-      ),
+        const SizedBox(height: 6),
+        Text(
+          '${docs.length} request(s)${cached ? ' - cached data' : ''}',
+          style: const TextStyle(color: _ink),
+        ),
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: ['All', 'Pending', 'Approved', 'Rejected', 'Unknown']
+              .map(
+                (s) => ChoiceChip(
+                  label: Text(s),
+                  selected: _filter == s,
+                  onSelected: (_) => setState(() => _filter = s),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 24),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 36),
+            child: Text(
+              docs.isEmpty
+                  ? 'No leave applications found.'
+                  : 'No requests match this filter.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _ink),
+            ),
+          ),
+        ...visible.map(_entry),
+      ],
     );
   }
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: ThemeData.light().copyWith(
+      colorScheme: ColorScheme.fromSeed(seedColor: _plum),
+    ),
+    child: Scaffold(
+      backgroundColor: _paper,
+      appBar: AppBar(
+        backgroundColor: _paper,
+        foregroundColor: _ink,
+        title: const Text('Leave history'),
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _current,
+        builder: (context, a) =>
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _legacy,
+              builder: (context, b) => _body(a, b),
+            ),
+      ),
+    ),
+  );
 }

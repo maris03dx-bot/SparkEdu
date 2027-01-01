@@ -47,13 +47,14 @@ class _AssociateDeanMentorsScreenState
               try {
                 final name = nameController.text.trim();
                 final email = emailController.text.trim().toLowerCase();
-                final employeeId =
-                    employeeIdController.text.trim().toUpperCase();
-                final department =
-                    departmentController.text.trim().toUpperCase();
+                final employeeId = employeeIdController.text
+                    .trim()
+                    .toUpperCase();
+                final department = departmentController.text
+                    .trim()
+                    .toUpperCase();
                 final year = yearController.text.trim();
-                final section =
-                    sectionController.text.trim().toUpperCase();
+                final section = sectionController.text.trim().toUpperCase();
 
                 // Check whether the email is already used by another profile.
                 final emailQuery = await _firestore
@@ -76,9 +77,7 @@ class _AssociateDeanMentorsScreenState
                     .get();
 
                 if (employeeQuery.docs.isNotEmpty) {
-                  throw Exception(
-                    "This Employee ID is already registered.",
-                  );
+                  throw Exception("This Employee ID is already registered.");
                 }
 
                 /*
@@ -122,7 +121,7 @@ class _AssociateDeanMentorsScreenState
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text(
-                      "Mentor profile created successfully.",
+                      "Profile only created. Secure account provisioning is still required.",
                     ),
                     backgroundColor: Colors.green,
                   ),
@@ -138,9 +137,7 @@ class _AssociateDeanMentorsScreenState
 
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
                   SnackBar(
-                    content: Text(
-                      e.toString().replaceFirst("Exception: ", ""),
-                    ),
+                    content: Text(e.toString().replaceFirst("Exception: ", "")),
                     backgroundColor: Colors.red,
                   ),
                 );
@@ -152,15 +149,10 @@ class _AssociateDeanMentorsScreenState
                 children: [
                   CircleAvatar(
                     backgroundColor: Colors.purple.shade100,
-                    child: const Icon(
-                      Icons.person_add,
-                      color: Colors.purple,
-                    ),
+                    child: const Icon(Icons.person_add, color: Colors.purple),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text("Create Mentor Profile"),
-                  ),
+                  const Expanded(child: Text("Create Mentor Profile")),
                 ],
               ),
               content: SizedBox(
@@ -181,8 +173,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return "Enter mentor name";
                             }
                             return null;
@@ -200,8 +191,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            final email =
-                                value?.trim() ?? "";
+                            final email = value?.trim() ?? "";
 
                             if (email.isEmpty) {
                               return "Enter mentor email";
@@ -230,8 +220,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return "Enter Employee ID";
                             }
                             return null;
@@ -249,8 +238,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return "Enter department";
                             }
                             return null;
@@ -267,8 +255,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return "Enter academic year";
                             }
                             return null;
@@ -286,8 +273,7 @@ class _AssociateDeanMentorsScreenState
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
-                            if (value == null ||
-                                value.trim().isEmpty) {
+                            if (value == null || value.trim().isEmpty) {
                               return "Enter section";
                             }
                             return null;
@@ -301,18 +287,12 @@ class _AssociateDeanMentorsScreenState
                           decoration: BoxDecoration(
                             color: Colors.orange.shade50,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: Colors.orange.shade200,
-                            ),
+                            border: Border.all(color: Colors.orange.shade200),
                           ),
                           child: const Row(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Icons.info_outline,
-                                color: Colors.orange,
-                              ),
+                              Icon(Icons.info_outline, color: Colors.orange),
                               SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -320,9 +300,7 @@ class _AssociateDeanMentorsScreenState
                                   "The login account and temporary password "
                                   "will be configured through the secure "
                                   "account-provisioning step.",
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                  ),
+                                  style: TextStyle(fontSize: 13),
                                 ),
                               ),
                             ],
@@ -354,9 +332,7 @@ class _AssociateDeanMentorsScreenState
                           ),
                         )
                       : const Icon(Icons.person_add),
-                  label: Text(
-                    isCreating ? "Creating..." : "Create Mentor",
-                  ),
+                  label: Text(isCreating ? "Creating..." : "Create Mentor"),
                 ),
               ],
             );
@@ -437,36 +413,24 @@ class _AssociateDeanMentorsScreenState
                   );
                 }
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 final mentors = snapshot.data!.docs.where((doc) {
-                  final data =
-                      doc.data() as Map<String, dynamic>;
+                  final data = doc.data() as Map<String, dynamic>;
 
-                  final name =
-                      (data["name"] ?? "")
-                          .toString()
-                          .toLowerCase();
+                  final name = (data["name"] ?? "").toString().toLowerCase();
 
-                  final email =
-                      (data["email"] ?? "")
-                          .toString()
-                          .toLowerCase();
+                  final email = (data["email"] ?? "").toString().toLowerCase();
 
-                  final department =
-                      (data["department"] ?? "")
-                          .toString()
-                          .toLowerCase();
+                  final department = (data["department"] ?? "")
+                      .toString()
+                      .toLowerCase();
 
-                  final employeeId =
-                      (data["employeeId"] ?? "")
-                          .toString()
-                          .toLowerCase();
+                  final employeeId = (data["employeeId"] ?? "")
+                      .toString()
+                      .toLowerCase();
 
                   return name.contains(search) ||
                       email.contains(search) ||
@@ -490,53 +454,34 @@ class _AssociateDeanMentorsScreenState
                   ),
                   itemCount: mentors.length,
                   itemBuilder: (context, index) {
-                    final data =
-                        mentors[index].data()
-                            as Map<String, dynamic>;
+                    final data = mentors[index].data() as Map<String, dynamic>;
 
-                    final name =
-                        (data["name"] ?? "No Name")
-                            .toString();
+                    final name = (data["name"] ?? "No Name").toString();
 
-                    final email =
-                        (data["email"] ?? "N/A")
-                            .toString();
+                    final email = (data["email"] ?? "N/A").toString();
 
-                    final department =
-                        (data["department"] ?? "N/A")
-                            .toString();
+                    final department = (data["department"] ?? "N/A").toString();
 
-                    final employeeId =
-                        (data["employeeId"] ?? "N/A")
-                            .toString();
+                    final employeeId = (data["employeeId"] ?? "N/A").toString();
 
-                    final accountStatus =
-                        (data["accountStatus"] ?? "Unknown")
-                            .toString();
+                    final accountStatus = (data["accountStatus"] ?? "Unknown")
+                        .toString();
 
                     return Card(
                       elevation: 4,
-                      margin: const EdgeInsets.only(
-                        bottom: 15,
-                      ),
+                      margin: const EdgeInsets.only(bottom: 15),
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(15),
                       ),
                       child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),
                         leading: CircleAvatar(
                           radius: 28,
-                          backgroundColor:
-                              Colors.purple.shade100,
-                          child: const Icon(
-                            Icons.groups,
-                            color: Colors.purple,
-                          ),
+                          backgroundColor: Colors.purple.shade100,
+                          child: const Icon(Icons.groups, color: Colors.purple),
                         ),
                         title: Text(
                           name,
@@ -546,30 +491,22 @@ class _AssociateDeanMentorsScreenState
                           ),
                         ),
                         subtitle: Padding(
-                          padding:
-                              const EdgeInsets.only(top: 8),
+                          padding: const EdgeInsets.only(top: 8),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text("Email : $email"),
-                              Text(
-                                "Employee ID : $employeeId",
-                              ),
-                              Text(
-                                "Department : $department",
-                              ),
+                              Text("Employee ID : $employeeId"),
+                              Text("Department : $department"),
                               const SizedBox(height: 5),
                               Row(
                                 children: [
                                   Icon(
-                                    accountStatus ==
-                                            "Profile Created"
+                                    accountStatus == "Profile Created"
                                         ? Icons.info_outline
                                         : Icons.check_circle,
                                     size: 16,
-                                    color: accountStatus ==
-                                            "Profile Created"
+                                    color: accountStatus == "Profile Created"
                                         ? Colors.orange
                                         : Colors.green,
                                   ),
@@ -578,10 +515,8 @@ class _AssociateDeanMentorsScreenState
                                     accountStatus,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      fontWeight:
-                                          FontWeight.w600,
-                                      color: accountStatus ==
-                                              "Profile Created"
+                                      fontWeight: FontWeight.w600,
+                                      color: accountStatus == "Profile Created"
                                           ? Colors.orange.shade800
                                           : Colors.green.shade700,
                                     ),
@@ -591,17 +526,13 @@ class _AssociateDeanMentorsScreenState
                             ],
                           ),
                         ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_ios,
-                          size: 18,
-                        ),
+                        trailing: const Icon(Icons.arrow_forward_ios, size: 18),
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  DeanMentorDetailScreen(
-                                mentorData: data,
+                              builder: (_) => DeanMentorDetailScreen(
+                                mentorData: {...data, "uid": mentors[index].id},
                               ),
                             ),
                           );

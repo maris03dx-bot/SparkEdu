@@ -1,3 +1,9 @@
+import 'dart:convert';
+
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
+import 'dean_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,36 +15,78 @@ class AssociateDeanClassesScreen extends StatefulWidget {
       _AssociateDeanClassesScreenState();
 }
 
+const bool classIdentityOperationsEnabled = bool.fromEnvironment(
+  'SPARKEDU_CLASS_IDENTITY_OPERATIONS_ENABLED',
+);
+
 class _AssociateDeanClassesScreenState
     extends State<AssociateDeanClassesScreen> {
   final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
   String search = "";
 
+  Future<Map<String, dynamic>> _classOperation(Map<String, dynamic> payload) async {
+    final actor = await requireDean();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.uid != actor) {
+      throw StateError('Associate Dean account changed. Sign in again.');
+    }
+    final idToken = await user.getIdToken();
+    final appToken = await FirebaseAppCheck.instance.getToken();
+    if (idToken == null || idToken.isEmpty ||
+        appToken == null || appToken.isEmpty) {
+      throw StateError('Verified login and App Check are required.');
+    }
+    final result = await http.post(
+      Uri.parse('https://sparkedu-academic-auth.netlify.app/api/class-operations'),
+      headers: {
+        'Authorization': 'Bearer $idToken',
+        'X-Firebase-AppCheck': appToken,
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 60));
+    if (FirebaseAuth.instance.currentUser?.uid != actor) {
+      throw StateError('Account changed. Reopen Class Management.');
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(result.body);
+    } on FormatException {
+      throw StateError('Class operations service unavailable.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw StateError('Unexpected class service response.');
+    }
+    if (result.statusCode != 200) {
+      throw StateError(decoded['error']?.toString() ?? 'Class operation denied.');
+    }
+    return decoded;
+  }
+
+  String _recalculatedClassName(
+    TextEditingController batch,
+    TextEditingController department,
+    TextEditingController section,
+  ) => '${batch.text.trim()}${department.text.trim().toUpperCase()}${section.text.trim().toUpperCase()}';
+
   // ============================================================
   // MENTOR LIST
   // ============================================================
 
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-      getMentors() async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await firestore
-            .collection("users")
-            .where(
-              "role",
-              isEqualTo: "Mentor",
-            )
-            .get();
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getMentors() async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await firestore
+        .collection("users")
+        .where("role", isEqualTo: "Mentor")
+        .get();
 
     final List<QueryDocumentSnapshot<Map<String, dynamic>>> mentors =
         snapshot.docs;
 
     mentors.sort((a, b) {
-      final String nameA =
-          a.data()["name"]?.toString().toLowerCase() ?? "";
+      final String nameA = a.data()["name"]?.toString().toLowerCase() ?? "";
 
-      final String nameB =
-          b.data()["name"]?.toString().toLowerCase() ?? "";
+      final String nameB = b.data()["name"]?.toString().toLowerCase() ?? "";
 
       return nameA.compareTo(nameB);
     });
@@ -50,93 +98,123 @@ class _AssociateDeanClassesScreenState
   // SYNC MENTOR TO ALL STUDENTS IN A CLASS
   // ============================================================
 
-  Future<int> syncMentorToClassStudents({
+  Future<int> saveClass({
     required String className,
-    required String mentorUid,
-    required String mentorName,
+    required Map<String, dynamic> values,
+    required bool create,
+    required Map<String, dynamic>? expected,
   }) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await firestore
-            .collection("users")
-            .where(
-              "role",
-              isEqualTo: "Student",
-            )
-            .where(
-              "className",
-              isEqualTo: className,
-            )
-            .get();
-
-    if (snapshot.docs.isEmpty) {
-      return 0;
-    }
-
-    final WriteBatch batch = firestore.batch();
-
-    for (final QueryDocumentSnapshot<Map<String, dynamic>> student
-        in snapshot.docs) {
-      batch.update(
-        student.reference,
-        {
-          "mentorUid": mentorUid,
-          "mentorName": mentorName,
-          "updatedAt": FieldValue.serverTimestamp(),
-        },
+    final uid = await requireDean();
+    final ref = firestore.collection('classes').doc(className);
+    final roster = await firestore
+        .collection('users')
+        .where('role', isEqualTo: 'Student')
+        .where('className', isEqualTo: className)
+        .limit(400)
+        .get(const GetOptions(source: Source.server));
+    if (roster.docs.length >= 400) {
+      throw StateError(
+        'Large class requires coordinated backend update. No changes made.',
       );
     }
-
-    await batch.commit();
-
-    return snapshot.docs.length;
-  }
-
-  // ============================================================
-  // REMOVE MENTOR FROM ALL STUDENTS IN A CLASS
-  // ============================================================
-
-  Future<int> clearMentorFromClassStudents({
-    required String className,
-  }) async {
-    final QuerySnapshot<Map<String, dynamic>> snapshot =
-        await firestore
-            .collection("users")
-            .where(
-              "role",
-              isEqualTo: "Student",
-            )
-            .where(
-              "className",
-              isEqualTo: className,
-            )
-            .get();
-
-    if (snapshot.docs.isEmpty) {
-      return 0;
-    }
-
-    final WriteBatch batch = firestore.batch();
-
-    for (final QueryDocumentSnapshot<Map<String, dynamic>> student
-        in snapshot.docs) {
-      batch.update(
-        student.reference,
-        {
-          "mentorUid": "",
-          "mentorName": "",
-          "updatedAt": FieldValue.serverTimestamp(),
-        },
+    if (!create &&
+        deanText(expected?['mentorUid']).isNotEmpty &&
+        deanText(expected?['mentorUid']) != deanText(values['mentorUid']) &&
+        roster.docs.isNotEmpty) {
+      throw StateError(
+        'Reassigning or removing the mentor of an enrolled class requires a coordinated OD and roster migration. No changes made.',
       );
     }
-
-    await batch.commit();
-
-    return snapshot.docs.length;
+    // Academic metadata is referenced by trusted student profiles and subjects.
+    if (!create &&
+        expected != null &&
+        [
+          'department',
+          'year',
+          'section',
+        ].any((k) => values.containsKey(k) && expected[k] != values[k])) {
+      final subjects = await firestore
+          .collection('subjects')
+          .where('className', isEqualTo: className)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+      final timetable = await firestore
+          .collection('timetables')
+          .doc(className)
+          .get(const GetOptions(source: Source.server));
+      if (roster.docs.isNotEmpty ||
+          subjects.docs.isNotEmpty ||
+          timetable.exists) {
+        throw StateError(
+          'Linked academic metadata requires a coordinated migration.',
+        );
+      }
+    }
+    await firestore.runTransaction((tx) async {
+      final profile = (await tx.get(
+        firestore.collection('security_profiles').doc(uid),
+      )).data();
+      final current = await tx.get(ref);
+      if (profile?['uid'] != uid ||
+          profile?['role'] != 'Associate Dean' ||
+          FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Authorization changed.');
+      }
+      if (create
+          ? current.exists
+          : !current.exists ||
+                current.data()?['className'] != className ||
+                [
+                  'mentorUid',
+                  'mentorName',
+                  'department',
+                  'year',
+                  'section',
+                  'batch',
+                  'updatedAt',
+                ].any((k) => current.data()?[k] != expected?[k])) {
+        throw StateError('Class changed. Reopen and retry.');
+      }
+      final mentorUid = deanText(values['mentorUid']);
+      final mentorName = deanText(values['mentorName']);
+      if (mentorUid.isNotEmpty) {
+        final m = (await tx.get(
+          firestore.collection('users').doc(mentorUid),
+        )).data();
+        if (m?['uid'] != mentorUid ||
+            m?['role'] != 'Mentor' ||
+            deanText(m?['name']) != mentorName ||
+            m?['accountStatus'] == 'Profile Created' ||
+            m?['accountStatus'] == 'Disabled') {
+          throw StateError(
+            'Mentor profile is not eligible. Provision the account first.',
+          );
+        }
+      }
+      for (final row in roster.docs) {
+        final latest = (await tx.get(row.reference)).data();
+        if (latest?['role'] != 'Student' || latest?['className'] != className) {
+          throw StateError('Student roster changed. Retry.');
+        }
+      }
+      if (FirebaseAuth.instance.currentUser?.uid != uid) {
+        throw StateError('Account changed.');
+      }
+      if (create) {
+        tx.set(ref, {...values, 'createdAt': FieldValue.serverTimestamp()});
+      } else {
+        tx.update(ref, values);
+      }
+      for (final row in roster.docs) {
+        tx.update(row.reference, {
+          'mentorUid': mentorUid,
+          'mentorName': mentorName,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+    return roster.docs.length;
   }
-
-  // ============================================================
-  // ADD / EDIT CLASS
-  // ============================================================
 
   Future<void> showClassDialog({
     DocumentSnapshot<Map<String, dynamic>>? document,
@@ -144,40 +222,35 @@ class _AssociateDeanClassesScreenState
     final Map<String, dynamic>? data = document?.data();
 
     final String existingClassName =
-        data?["className"]?.toString().trim() ?? "";
+        (data?["className"]?.toString().trim().isNotEmpty == true)
+        ? data!["className"].toString().trim()
+        : (document?.id ?? "");
 
     final bool isEditing = document != null;
 
-    final TextEditingController classNameController =
-        TextEditingController(
+    final TextEditingController classNameController = TextEditingController(
       text: existingClassName,
     );
 
-    final TextEditingController batchController =
-        TextEditingController(
+    final TextEditingController batchController = TextEditingController(
       text: data?["batch"]?.toString() ?? "",
     );
 
-    final TextEditingController departmentController =
-        TextEditingController(
+    final TextEditingController departmentController = TextEditingController(
       text: data?["department"]?.toString() ?? "",
     );
 
-    final TextEditingController yearController =
-        TextEditingController(
+    final TextEditingController yearController = TextEditingController(
       text: data?["year"]?.toString() ?? "",
     );
 
-    final TextEditingController sectionController =
-        TextEditingController(
+    final TextEditingController sectionController = TextEditingController(
       text: data?["section"]?.toString() ?? "",
     );
 
-    String? selectedMentorUid =
-        data?["mentorUid"]?.toString().trim();
+    String? selectedMentorUid = data?["mentorUid"]?.toString().trim();
 
-    String? selectedMentorName =
-        data?["mentorName"]?.toString().trim();
+    String? selectedMentorName = data?["mentorName"]?.toString().trim();
 
     try {
       final List<QueryDocumentSnapshot<Map<String, dynamic>>> mentors =
@@ -187,25 +260,21 @@ class _AssociateDeanClassesScreenState
         return;
       }
 
-      if (selectedMentorUid != null &&
-          selectedMentorUid.isEmpty) {
+      if (selectedMentorUid != null && selectedMentorUid.isEmpty) {
         selectedMentorUid = null;
       }
 
-      if (selectedMentorName != null &&
-          selectedMentorName.isEmpty) {
+      if (selectedMentorName != null && selectedMentorName.isEmpty) {
         selectedMentorName = null;
       }
 
       if (selectedMentorUid != null) {
-        final bool mentorStillExists = mentors.any(
-          (mentor) {
-            final String uid =
-                mentor.data()["uid"]?.toString().trim() ?? mentor.id;
+        final bool mentorStillExists = mentors.any((mentor) {
+          final String uid =
+              mentor.data()["uid"]?.toString().trim() ?? mentor.id;
 
-            return uid == selectedMentorUid;
-          },
-        );
+          return uid == selectedMentorUid;
+        });
 
         if (!mentorStillExists) {
           selectedMentorUid = null;
@@ -213,20 +282,16 @@ class _AssociateDeanClassesScreenState
         }
       }
 
-      await showDialog(
+      // Keep controllers alive until this dialog route is fully removed.
+      final classDialogRoute = DialogRoute<void>(
         context: context,
         builder: (dialogContext) {
           bool saving = false;
 
           return StatefulBuilder(
-            builder: (
-              context,
-              setDialogState,
-            ) {
+            builder: (context, setDialogState) {
               return AlertDialog(
-                title: Text(
-                  isEditing ? "Edit Class" : "Add New Class",
-                ),
+                title: Text(isEditing ? "Edit Class" : "Add New Class"),
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -237,17 +302,18 @@ class _AssociateDeanClassesScreenState
 
                       TextField(
                         controller: classNameController,
-                        enabled: !isEditing,
-                        textCapitalization:
-                            TextCapitalization.characters,
+                        enabled: !isEditing && !classIdentityOperationsEnabled,
+                        textCapitalization: TextCapitalization.characters,
                         decoration: InputDecoration(
                           labelText: "Class Name",
                           hintText: "Example: 25CSEB2",
                           border: const OutlineInputBorder(),
                           prefixIcon: const Icon(Icons.class_),
                           helperText: isEditing
-                              ? "Class Name cannot be changed after creation"
-                              : "Example: 25CSEB2",
+                              ? "Generated from Batch + Department + Section"
+                              : (classIdentityOperationsEnabled
+                                  ? "Generated from Batch + Department + Section"
+                                  : "Example: 25CSEB2"),
                         ),
                       ),
 
@@ -256,9 +322,14 @@ class _AssociateDeanClassesScreenState
                       // ==================================================
                       // BATCH
                       // ==================================================
-
                       TextField(
                         controller: batchController,
+                        enabled: true,
+                        onChanged: (_) {
+                          classNameController.text = _recalculatedClassName(
+                            batchController, departmentController, sectionController,
+                          );
+                        },
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: "Batch",
@@ -273,11 +344,15 @@ class _AssociateDeanClassesScreenState
                       // ==================================================
                       // DEPARTMENT
                       // ==================================================
-
                       TextField(
                         controller: departmentController,
-                        textCapitalization:
-                            TextCapitalization.characters,
+                        enabled: true,
+                        onChanged: (_) {
+                          classNameController.text = _recalculatedClassName(
+                            batchController, departmentController, sectionController,
+                          );
+                        },
+                        textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: "Department",
                           hintText: "Example: CSE",
@@ -291,7 +366,6 @@ class _AssociateDeanClassesScreenState
                       // ==================================================
                       // YEAR
                       // ==================================================
-
                       TextField(
                         controller: yearController,
                         decoration: const InputDecoration(
@@ -307,11 +381,15 @@ class _AssociateDeanClassesScreenState
                       // ==================================================
                       // SECTION
                       // ==================================================
-
                       TextField(
                         controller: sectionController,
-                        textCapitalization:
-                            TextCapitalization.characters,
+                        enabled: true,
+                        onChanged: (_) {
+                          classNameController.text = _recalculatedClassName(
+                            batchController, departmentController, sectionController,
+                          );
+                        },
+                        textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: "Section",
                           hintText: "Example: B2",
@@ -325,7 +403,6 @@ class _AssociateDeanClassesScreenState
                       // ==================================================
                       // MENTOR
                       // ==================================================
-
                       DropdownButtonFormField<String>(
                         initialValue: selectedMentorUid ?? "",
                         isExpanded: true,
@@ -337,53 +414,46 @@ class _AssociateDeanClassesScreenState
                         items: [
                           const DropdownMenuItem<String>(
                             value: "",
-                            child: Text(
-                              "No Mentor Assigned",
-                            ),
+                            child: Text("No Mentor Assigned"),
                           ),
-                          ...mentors.map(
-                            (mentor) {
-                              final Map<String, dynamic> mentorData =
-                                  mentor.data();
+                          ...mentors.map((mentor) {
+                            final Map<String, dynamic> mentorData = mentor
+                                .data();
 
-                              final String uid =
-                                  mentorData["uid"]
-                                          ?.toString()
-                                          .trim()
-                                          .isNotEmpty ==
-                                      true
-                                  ? mentorData["uid"].toString().trim()
-                                  : mentor.id;
+                            final String uid =
+                                mentorData["uid"]
+                                        ?.toString()
+                                        .trim()
+                                        .isNotEmpty ==
+                                    true
+                                ? mentorData["uid"].toString().trim()
+                                : mentor.id;
 
-                              final String name =
-                                  mentorData["name"]
-                                          ?.toString()
-                                          .trim()
-                                          .isNotEmpty ==
-                                      true
-                                  ? mentorData["name"].toString().trim()
-                                  : "Unnamed Mentor";
+                            final String name =
+                                mentorData["name"]
+                                        ?.toString()
+                                        .trim()
+                                        .isNotEmpty ==
+                                    true
+                                ? mentorData["name"].toString().trim()
+                                : "Unnamed Mentor";
 
-                              final String department =
-                                  mentorData["department"]
-                                          ?.toString()
-                                          .trim() ??
-                                      "";
+                            final String department =
+                                mentorData["department"]?.toString().trim() ??
+                                "";
 
-                              final String displayName =
-                                  department.isEmpty
-                                  ? name
-                                  : "$name • $department";
+                            final String displayName = department.isEmpty
+                                ? name
+                                : "$name • $department";
 
-                              return DropdownMenuItem<String>(
-                                value: uid,
-                                child: Text(
-                                  displayName,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            },
-                          ),
+                            return DropdownMenuItem<String>(
+                              value: uid,
+                              child: Text(
+                                displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }),
                         ],
                         onChanged: saving
                             ? null
@@ -397,16 +467,16 @@ class _AssociateDeanClassesScreenState
 
                                   selectedMentorUid = value;
 
-                                  QueryDocumentSnapshot<
-                                          Map<String, dynamic>>?
-                                      selectedMentor;
+                                  QueryDocumentSnapshot<Map<String, dynamic>>?
+                                  selectedMentor;
 
                                   for (final mentor in mentors) {
                                     final String uid =
-                                        mentor.data()["uid"]
-                                                ?.toString()
-                                                .trim() ??
-                                            mentor.id;
+                                        mentor
+                                            .data()["uid"]
+                                            ?.toString()
+                                            .trim() ??
+                                        mentor.id;
 
                                     if (uid == value) {
                                       selectedMentor = mentor;
@@ -417,10 +487,10 @@ class _AssociateDeanClassesScreenState
                                   if (selectedMentor != null) {
                                     selectedMentorName =
                                         selectedMentor
-                                                .data()["name"]
-                                                ?.toString()
-                                                .trim() ??
-                                            "Mentor";
+                                            .data()["name"]
+                                            ?.toString()
+                                            .trim() ??
+                                        "Mentor";
                                   }
                                 });
                               },
@@ -445,29 +515,25 @@ class _AssociateDeanClassesScreenState
                   // ==================================================
                   // SAVE
                   // ==================================================
-
                   ElevatedButton.icon(
                     onPressed: saving
                         ? null
                         : () async {
-                            final String className =
-                                classNameController.text.trim().toUpperCase();
+                            final String className = classNameController.text
+                                .trim()
+                                .toUpperCase();
 
-                            final String batch =
-                                batchController.text.trim();
+                            final String batch = batchController.text.trim();
 
-                            final String department =
-                                departmentController.text
-                                    .trim()
-                                    .toUpperCase();
+                            final String department = departmentController.text
+                                .trim()
+                                .toUpperCase();
 
-                            final String year =
-                                yearController.text.trim();
+                            final String year = yearController.text.trim();
 
-                            final String section =
-                                sectionController.text
-                                    .trim()
-                                    .toUpperCase();
+                            final String section = sectionController.text
+                                .trim()
+                                .toUpperCase();
 
                             // ------------------------------------------
                             // VALIDATION
@@ -478,13 +544,9 @@ class _AssociateDeanClassesScreenState
                                 department.isEmpty ||
                                 year.isEmpty ||
                                 section.isEmpty) {
-                              ScaffoldMessenger.of(
-                                dialogContext,
-                              ).showSnackBar(
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 const SnackBar(
-                                  content: Text(
-                                    "Please fill all class fields",
-                                  ),
+                                  content: Text("Please fill all class fields"),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -496,23 +558,28 @@ class _AssociateDeanClassesScreenState
                             // CLASS NAME VALIDATION
                             // ------------------------------------------
 
-                            final RegExp classNamePattern = RegExp(
-                              r'^[0-9]{2}[A-Z0-9]+$',
-                            );
-
-                            if (!classNamePattern.hasMatch(className)) {
-                              ScaffoldMessenger.of(
-                                dialogContext,
-                              ).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    "Invalid Class Name.\n"
-                                    "Example: 25CSEB2",
-                                  ),
+                            // Class name is always derived from the three identity fields.
+                            // Existing IDs change only through the trusted backend.
+                            final expectedClassName = '$batch$department$section';
+                            if (!RegExp(r'^[0-9]{2}$').hasMatch(batch) ||
+                                !RegExp(r'^[A-Z][A-Z0-9]*$').hasMatch(department) ||
+                                !RegExp(r'^[A-Z][A-Z0-9]*$').hasMatch(section) ||
+                                className != expectedClassName) {
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text('Expected class name: $expectedClassName'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
-
+                              return;
+                            }
+                            if (isEditing && className != document.id &&
+                                !classIdentityOperationsEnabled) {
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                const SnackBar(content: Text(
+                                  'Class identity changes are not enabled in this build.'
+                                )),
+                              );
                               return;
                             }
 
@@ -521,18 +588,82 @@ class _AssociateDeanClassesScreenState
                             });
 
                             try {
+                              if (isEditing && document.id != className) {
+                                if (year != (data?['year']?.toString() ?? '') ||
+                                    (selectedMentorUid ?? '') !=
+                                        (data?['mentorUid']?.toString() ?? '')) {
+                                  throw StateError(
+                                    'Save Academic Year or Mentor changes separately '
+                                    'before correcting the class identity.',
+                                  );
+                                }
+                                final review = await _classOperation({
+                                  'action': 'reviewRename',
+                                  'source': document.id,
+                                  'batch': batch,
+                                  'department': department,
+                                  'section': section,
+                                });
+                                if (review['eligible'] != true) {
+                                  throw StateError(
+                                    'Class cannot be renamed automatically: '
+                                    '${review['blockers']}',
+                                  );
+                                }
+                                if (!dialogContext.mounted) return;
+                                final approved = await showDialog<bool>(
+                                  context: dialogContext,
+                                  builder: (ctx) => AlertDialog(
+                                    title: const Text('Confirm class identity correction'),
+                                    content: Text(
+                                      'Rename ${document.id} to $className? '
+                                      'Only an empty, dependency-free class may be renamed.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.of(ctx).pop(false),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () => Navigator.of(ctx).pop(true),
+                                        child: const Text('Confirm'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (approved != true) {
+                                  if (dialogContext.mounted) {
+                                    setDialogState(() { saving = false; });
+                                  }
+                                  return;
+                                }
+                                await _classOperation({
+                                  'action': 'rename',
+                                  'source': document.id,
+                                  'batch': batch,
+                                  'department': department,
+                                  'section': section,
+                                  'expectedVersion': review['version'],
+                                });
+                                if (!dialogContext.mounted) return;
+                                Navigator.of(dialogContext).pop();
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('Class renamed to $className')),
+                                  );
+                                }
+                                return;
+                              }
                               // ----------------------------------------
                               // NEW CLASS DUPLICATE CHECK
                               // ----------------------------------------
 
                               if (!isEditing) {
-                                final DocumentSnapshot<
-                                        Map<String, dynamic>>
-                                    existingClass =
-                                    await firestore
-                                        .collection("classes")
-                                        .doc(className)
-                                        .get();
+                                final DocumentSnapshot<Map<String, dynamic>>
+                                existingClass = await firestore
+                                    .collection("classes")
+                                    .doc(className)
+                                    .get();
 
                                 if (existingClass.exists) {
                                   if (!dialogContext.mounted) {
@@ -563,12 +694,8 @@ class _AssociateDeanClassesScreenState
                               // ----------------------------------------
 
                               final String oldMentorUid =
-                                  data?["mentorUid"]
-                                          ?.toString()
-                                          .trim() ??
-                                      "";
+                                  data?["mentorUid"]?.toString().trim() ?? "";
 
-                              
                               final String newMentorUid =
                                   selectedMentorUid ?? "";
 
@@ -581,67 +708,35 @@ class _AssociateDeanClassesScreenState
 
                               final Map<String, dynamic> classData = {
                                 "className": className,
-                                "batch": batch,
-                                "department": department,
+                                "batch": isEditing ? (data?["batch"]) : batch,
+                                "department": isEditing
+                                    ? (data?["department"])
+                                    : department,
                                 "year": year,
-                                "section": section,
+                                "section": isEditing
+                                    ? (data?["section"])
+                                    : section,
                                 "mentorUid": newMentorUid,
                                 "mentorName": newMentorName,
-                                "updatedAt":
-                                    FieldValue.serverTimestamp(),
+                                "updatedAt": FieldValue.serverTimestamp(),
                               };
 
                               // ----------------------------------------
                               // UPDATE CLASS
                               // ----------------------------------------
 
-                              if (isEditing) {
-                                await firestore
-                                    .collection("classes")
-                                    .doc(document.id)
-                                    .update(classData);
-                              }
-
-                              // ----------------------------------------
-                              // CREATE CLASS
-                              // ----------------------------------------
-
-                              else {
-                                await firestore
-                                    .collection("classes")
-                                    .doc(className)
-                                    .set({
-                                  ...classData,
-                                  "createdAt":
-                                      FieldValue.serverTimestamp(),
-                                });
-                              }
-
-                              // ----------------------------------------
-                              // SYNC STUDENTS WITH NEW MENTOR
-                              // ----------------------------------------
-
-                              int updatedStudents = 0;
-
-                              if (newMentorUid.isNotEmpty) {
-                                updatedStudents =
-                                    await syncMentorToClassStudents(
-                                  className: className,
-                                  mentorUid: newMentorUid,
-                                  mentorName: newMentorName,
+                              if (document != null &&
+                                  document.id != className) {
+                                throw StateError(
+                                  "Class ID mismatch. Administrative review required.",
                                 );
                               }
-
-                              // ----------------------------------------
-                              // IF MENTOR WAS REMOVED
-                              // ----------------------------------------
-
-                              else if (oldMentorUid.isNotEmpty) {
-                                updatedStudents =
-                                    await clearMentorFromClassStudents(
-                                  className: className,
-                                );
-                              }
+                              final int updatedStudents = await saveClass(
+                                className: className,
+                                values: classData,
+                                create: !isEditing,
+                                expected: data,
+                              );
 
                               if (!dialogContext.mounted) {
                                 return;
@@ -658,11 +753,11 @@ class _AssociateDeanClassesScreenState
                               if (newMentorUid.isNotEmpty) {
                                 message = isEditing
                                     ? "Class updated. "
-                                      "$updatedStudents student(s) "
-                                      "updated with the mentor."
+                                          "$updatedStudents student(s) "
+                                          "updated with the mentor."
                                     : "Class created. "
-                                      "$updatedStudents student(s) "
-                                      "updated with the mentor.";
+                                          "$updatedStudents student(s) "
+                                          "updated with the mentor.";
                               } else if (oldMentorUid.isNotEmpty) {
                                 message =
                                     "Mentor removed. "
@@ -689,13 +784,9 @@ class _AssociateDeanClassesScreenState
                                 saving = false;
                               });
 
-                              ScaffoldMessenger.of(
-                                dialogContext,
-                              ).showSnackBar(
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(
-                                  content: Text(
-                                    "Failed: $e",
-                                  ),
+                                  content: Text("Failed: $e"),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -710,15 +801,13 @@ class _AssociateDeanClassesScreenState
                               color: Colors.white,
                             ),
                           )
-                        : Icon(
-                            isEditing ? Icons.save : Icons.add,
-                          ),
+                        : Icon(isEditing ? Icons.save : Icons.add),
                     label: Text(
                       saving
                           ? "Saving..."
                           : isEditing
-                              ? "Save"
-                              : "Create",
+                          ? "Save"
+                          : "Create",
                     ),
                   ),
                 ],
@@ -727,6 +816,10 @@ class _AssociateDeanClassesScreenState
           );
         },
       );
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        classDialogRoute,
+      );
+      await classDialogRoute.completed;
     } catch (e) {
       if (!mounted) {
         return;
@@ -734,9 +827,7 @@ class _AssociateDeanClassesScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "Failed to load mentors: $e",
-          ),
+          content: Text("Failed to load mentors: $e"),
           backgroundColor: Colors.red,
         ),
       );
@@ -756,19 +847,15 @@ class _AssociateDeanClassesScreenState
   Future<void> removeMentor(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) async {
-    final Map<String, dynamic> data =
-        document.data() ?? {};
+    final Map<String, dynamic> data = document.data() ?? {};
 
-    final String className =
-        data["className"]?.toString() ?? document.id;
+    final String className = data["className"]?.toString() ?? document.id;
 
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            "Remove Mentor?",
-          ),
+          title: const Text("Remove Mentor?"),
           content: Text(
             'Remove the mentor assigned to "$className"?\n\n'
             "Students in this class will also have their mentor "
@@ -805,22 +892,18 @@ class _AssociateDeanClassesScreenState
       // REMOVE MENTOR FROM CLASS
       // ----------------------------------------------------------
 
-      await firestore
-          .collection("classes")
-          .doc(document.id)
-          .update({
-        "mentorUid": "",
-        "mentorName": "",
-        "updatedAt": FieldValue.serverTimestamp(),
-      });
-
-      // ----------------------------------------------------------
-      // REMOVE MENTOR FROM ALL STUDENTS IN THIS CLASS
-      // ----------------------------------------------------------
-
-      final int updatedStudents =
-          await clearMentorFromClassStudents(
+      if (document.id != className) {
+        throw StateError("Class ID mismatch.");
+      }
+      final int updatedStudents = await saveClass(
         className: className,
+        values: {
+          "mentorUid": "",
+          "mentorName": "",
+          "updatedAt": FieldValue.serverTimestamp(),
+        },
+        create: false,
+        expected: data,
       );
 
       if (!mounted) {
@@ -843,9 +926,7 @@ class _AssociateDeanClassesScreenState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            "Failed to remove mentor: $e",
-          ),
+          content: Text("Failed to remove mentor: $e"),
           backgroundColor: Colors.red,
         ),
       );
@@ -859,80 +940,64 @@ class _AssociateDeanClassesScreenState
   Future<void> deleteClass(
     DocumentSnapshot<Map<String, dynamic>> document,
   ) async {
-    final Map<String, dynamic> data =
-        document.data() ?? {};
-
-    final String className =
-        data["className"]?.toString() ?? document.id;
-
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text(
-            "Delete Class?",
-          ),
+    if (!classIdentityOperationsEnabled) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Class deletion is not enabled in this build.'),
+      ));
+      return;
+    }
+    try {
+      await requireDean();
+      final review = await _classOperation({
+        'action': 'reviewDelete',
+        'source': document.id,
+      });
+      if (!mounted) return;
+      if (review['eligible'] != true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(
-            'Are you sure you want to delete "$className"?\n\n'
-            "This only deletes the class document. "
-            "Existing attendance records are not automatically deleted.",
+            'Class cannot be deleted. Linked records exist: ${review['blockers']}',
+          ),
+          backgroundColor: Colors.orange,
+        ));
+        return;
+      }
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Permanently delete empty class?'),
+          content: Text(
+            'Delete ${document.id}? This operation is only permitted when '
+            'the backend verifies that no related Firestore records exist. '
+            'This cannot be undone.',
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(false);
-              },
-              child: const Text("Cancel"),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                Navigator.of(dialogContext).pop(true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text("Delete"),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Delete empty class'),
             ),
           ],
-        );
-      },
-    );
-
-    if (confirmed != true) {
-      return;
-    }
-
-    try {
-      await firestore
-          .collection("classes")
-          .doc(document.id)
-          .delete();
-
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Class deleted successfully",
-          ),
-          backgroundColor: Colors.green,
         ),
       );
-    } catch (e) {
-      if (!mounted) {
-        return;
-      }
-
+      if (approved != true) return;
+      await _classOperation({
+        'action': 'delete',
+        'source': document.id,
+        'expectedVersion': review['version'],
+      });
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Failed to delete class: $e",
-          ),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('Empty class ${document.id} deleted.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Class operation blocked: $e'),
+          backgroundColor: Colors.red),
       );
     }
   }
@@ -941,47 +1006,31 @@ class _AssociateDeanClassesScreenState
   // CLASS CARD
   // ============================================================
 
-  Widget buildClassCard(
-    DocumentSnapshot<Map<String, dynamic>> document,
-  ) {
-    final Map<String, dynamic> data =
-        document.data() ?? {};
+  Widget buildClassCard(DocumentSnapshot<Map<String, dynamic>> document) {
+    final Map<String, dynamic> data = document.data() ?? {};
 
-    final String className =
-        data["className"]?.toString() ?? document.id;
+    final String className = data["className"]?.toString() ?? document.id;
 
-    final String batch =
-        data["batch"]?.toString() ?? "N/A";
+    final String batch = data["batch"]?.toString() ?? "N/A";
 
-    final String department =
-        data["department"]?.toString() ?? "N/A";
+    final String department = data["department"]?.toString() ?? "N/A";
 
-    final String year =
-        data["year"]?.toString() ?? "N/A";
+    final String year = data["year"]?.toString() ?? "N/A";
 
-    final String section =
-        data["section"]?.toString() ?? "N/A";
+    final String section = data["section"]?.toString() ?? "N/A";
 
-    final String mentorName =
-        data["mentorName"]?.toString().trim() ?? "";
+    final String mentorName = data["mentorName"]?.toString().trim() ?? "";
 
-    final bool hasMentor =
-        mentorName.isNotEmpty;
+    final bool hasMentor = mentorName.isNotEmpty;
 
     return Card(
       elevation: 4,
-      margin: const EdgeInsets.only(
-        bottom: 14,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
-          showClassDialog(
-            document: document,
-          );
+          showClassDialog(document: document);
         },
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -992,13 +1041,11 @@ class _AssociateDeanClassesScreenState
               // ======================================================
 
               Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
                     radius: 30,
-                    backgroundColor:
-                        Colors.blue.shade100,
+                    backgroundColor: Colors.blue.shade100,
                     child: const Icon(
                       Icons.class_,
                       color: Colors.blue,
@@ -1010,8 +1057,7 @@ class _AssociateDeanClassesScreenState
 
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           className,
@@ -1025,19 +1071,14 @@ class _AssociateDeanClassesScreenState
 
                         Text(
                           "Batch $batch",
-                          style: const TextStyle(
-                            color: Colors.grey,
-                          ),
+                          style: const TextStyle(color: Colors.grey),
                         ),
 
                         const SizedBox(height: 5),
 
                         const Text(
                           "Tap to edit class",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.blue,
-                          ),
+                          style: TextStyle(fontSize: 12, color: Colors.blue),
                         ),
                       ],
                     ),
@@ -1046,25 +1087,18 @@ class _AssociateDeanClassesScreenState
                   // ==================================================
                   // MORE MENU
                   // ==================================================
-
                   PopupMenuButton<String>(
                     onSelected: (value) {
                       if (value == "edit") {
-                        showClassDialog(
-                          document: document,
-                        );
+                        showClassDialog(document: document);
                       }
 
                       if (value == "remove") {
-                        removeMentor(
-                          document,
-                        );
+                        removeMentor(document);
                       }
 
                       if (value == "delete") {
-                        deleteClass(
-                          document,
-                        );
+                        deleteClass(document);
                       }
                     },
                     itemBuilder: (context) => [
@@ -1072,14 +1106,9 @@ class _AssociateDeanClassesScreenState
                         value: "edit",
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.edit,
-                              color: Colors.blue,
-                            ),
+                            Icon(Icons.edit, color: Colors.blue),
                             SizedBox(width: 10),
-                            Text(
-                              "Edit / Assign Mentor",
-                            ),
+                            Text("Edit / Assign Mentor"),
                           ],
                         ),
                       ),
@@ -1089,14 +1118,9 @@ class _AssociateDeanClassesScreenState
                           value: "remove",
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.person_remove,
-                                color: Colors.orange,
-                              ),
+                              Icon(Icons.person_remove, color: Colors.orange),
                               SizedBox(width: 10),
-                              Text(
-                                "Remove Mentor",
-                              ),
+                              Text("Remove Mentor"),
                             ],
                           ),
                         ),
@@ -1105,14 +1129,9 @@ class _AssociateDeanClassesScreenState
                         value: "delete",
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.delete,
-                              color: Colors.red,
-                            ),
+                            Icon(Icons.delete, color: Colors.red),
                             SizedBox(width: 10),
-                            Text(
-                              "Delete Class",
-                            ),
+                            Text("Review class removal"),
                           ],
                         ),
                       ),
@@ -1130,27 +1149,11 @@ class _AssociateDeanClassesScreenState
               // ======================================================
               // CLASS INFORMATION
               // ======================================================
-
               Row(
                 children: [
-                  Expanded(
-                    child: _infoItem(
-                      Icons.account_balance,
-                      department,
-                    ),
-                  ),
-                  Expanded(
-                    child: _infoItem(
-                      Icons.school,
-                      "Year $year",
-                    ),
-                  ),
-                  Expanded(
-                    child: _infoItem(
-                      Icons.groups,
-                      "Section $section",
-                    ),
-                  ),
+                  Expanded(child: _infoItem(Icons.account_balance, department)),
+                  Expanded(child: _infoItem(Icons.school, "Year $year")),
+                  Expanded(child: _infoItem(Icons.groups, "Section $section")),
                 ],
               ),
 
@@ -1159,39 +1162,25 @@ class _AssociateDeanClassesScreenState
               // ======================================================
               // MENTOR
               // ======================================================
-
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: hasMentor
-                      ? Colors.green.withValues(
-                          alpha: 0.08,
-                        )
-                      : Colors.orange.withValues(
-                          alpha: 0.08,
-                        ),
-                  borderRadius:
-                      BorderRadius.circular(12),
+                      ? Colors.green.withValues(alpha: 0.08)
+                      : Colors.orange.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: hasMentor
-                        ? Colors.green.withValues(
-                            alpha: 0.25,
-                          )
-                        : Colors.orange.withValues(
-                            alpha: 0.25,
-                          ),
+                        ? Colors.green.withValues(alpha: 0.25)
+                        : Colors.orange.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      hasMentor
-                          ? Icons.person
-                          : Icons.person_outline,
-                      color: hasMentor
-                          ? Colors.green
-                          : Colors.orange,
+                      hasMentor ? Icons.person : Icons.person_outline,
+                      color: hasMentor ? Colors.green : Colors.orange,
                     ),
 
                     const SizedBox(width: 10),
@@ -1203,9 +1192,7 @@ class _AssociateDeanClassesScreenState
                             : "Mentor: Not Assigned",
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: hasMentor
-                              ? Colors.green
-                              : Colors.orange,
+                          color: hasMentor ? Colors.green : Colors.orange,
                         ),
                       ),
                     ),
@@ -1223,25 +1210,16 @@ class _AssociateDeanClassesScreenState
   // INFO ITEM
   // ============================================================
 
-  Widget _infoItem(
-    IconData icon,
-    String text,
-  ) {
+  Widget _infoItem(IconData icon, String text) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 18,
-          color: Colors.blue,
-        ),
+        Icon(icon, size: 18, color: Colors.blue),
         const SizedBox(width: 5),
         Expanded(
           child: Text(
             text,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-            ),
+            style: const TextStyle(fontSize: 13),
           ),
         ),
       ],
@@ -1256,9 +1234,7 @@ class _AssociateDeanClassesScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          "Class Management",
-        ),
+        title: const Text("Class Management"),
         centerTitle: true,
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
@@ -1267,18 +1243,14 @@ class _AssociateDeanClassesScreenState
       // ==========================================================
       // ADD CLASS
       // ==========================================================
-
-      floatingActionButton:
-          FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           showClassDialog();
         },
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: const Text(
-          "Add Class",
-        ),
+        label: const Text("Add Class"),
       ),
 
       body: Column(
@@ -1288,30 +1260,21 @@ class _AssociateDeanClassesScreenState
           // ========================================================
 
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              15,
-              15,
-              15,
-              5,
-            ),
+            padding: const EdgeInsets.fromLTRB(15, 15, 15, 5),
             child: TextField(
               decoration: InputDecoration(
                 hintText: "Search Class...",
-                prefixIcon: const Icon(
-                  Icons.search,
-                ),
+                prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.grey.shade100,
                 border: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide.none,
                 ),
               ),
               onChanged: (value) {
                 setState(() {
-                  search =
-                      value.trim().toLowerCase();
+                  search = value.trim().toLowerCase();
                 });
               },
             ),
@@ -1320,130 +1283,71 @@ class _AssociateDeanClassesScreenState
           // ========================================================
           // CLASS LIST
           // ========================================================
-
           Expanded(
-            child: StreamBuilder<
-                QuerySnapshot<Map<String, dynamic>>>(
-              stream: firestore
-                  .collection("classes")
-                  .snapshots(),
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: firestore.collection("classes").snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(
                     child: Padding(
-                      padding:
-                          const EdgeInsets.all(20),
+                      padding: const EdgeInsets.all(20),
                       child: Text(
                         "Error loading classes:\n\n"
                         "${snapshot.error}",
-                        textAlign:
-                            TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.red,
-                          fontSize: 16,
-                        ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.red, fontSize: 16),
                       ),
                     ),
                   );
                 }
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const Center(
-                    child:
-                        CircularProgressIndicator(),
-                  );
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
-                final List<
-                        QueryDocumentSnapshot<
-                            Map<String, dynamic>>>
-                    classes =
-                    snapshot.data?.docs
-                            .where(
-                              (document) {
-                                final Map<
-                                        String,
-                                        dynamic>
-                                    data =
-                                    document.data();
+                final List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                classes =
+                    snapshot.data?.docs.where((document) {
+                      final Map<String, dynamic> data = document.data();
 
-                                final String className =
-                                    data["className"]
-                                            ?.toString()
-                                            .toLowerCase() ??
-                                        document.id
-                                            .toLowerCase();
+                      final String className =
+                          data["className"]?.toString().toLowerCase() ??
+                          document.id.toLowerCase();
 
-                                final String department =
-                                    data["department"]
-                                            ?.toString()
-                                            .toLowerCase() ??
-                                        "";
+                      final String department =
+                          data["department"]?.toString().toLowerCase() ?? "";
 
-                                final String year =
-                                    data["year"]
-                                            ?.toString()
-                                            .toLowerCase() ??
-                                        "";
+                      final String year =
+                          data["year"]?.toString().toLowerCase() ?? "";
 
-                                final String section =
-                                    data["section"]
-                                            ?.toString()
-                                            .toLowerCase() ??
-                                        "";
+                      final String section =
+                          data["section"]?.toString().toLowerCase() ?? "";
 
-                                final String mentor =
-                                    data["mentorName"]
-                                            ?.toString()
-                                            .toLowerCase() ??
-                                        "";
+                      final String mentor =
+                          data["mentorName"]?.toString().toLowerCase() ?? "";
 
-                                return className.contains(
-                                          search,
-                                        ) ||
-                                    department.contains(
-                                      search,
-                                    ) ||
-                                    year.contains(
-                                      search,
-                                    ) ||
-                                    section.contains(
-                                      search,
-                                    ) ||
-                                    mentor.contains(
-                                      search,
-                                    );
-                              },
-                            )
-                            .toList() ??
-                        [];
+                      return className.contains(search) ||
+                          department.contains(search) ||
+                          year.contains(search) ||
+                          section.contains(search) ||
+                          mentor.contains(search);
+                    }).toList() ??
+                    [];
 
-                classes.sort(
-                  (a, b) {
-                    final String classA =
-                        a.data()["className"]
-                                ?.toString() ??
-                            a.id;
+                classes.sort((a, b) {
+                  final String classA =
+                      a.data()["className"]?.toString() ?? a.id;
 
-                    final String classB =
-                        b.data()["className"]
-                                ?.toString() ??
-                            b.id;
+                  final String classB =
+                      b.data()["className"]?.toString() ?? b.id;
 
-                    return classA
-                        .toLowerCase()
-                        .compareTo(
-                          classB.toLowerCase(),
-                        );
-                  },
-                );
+                  return classA.toLowerCase().compareTo(classB.toLowerCase());
+                });
 
                 if (classes.isEmpty) {
                   return Center(
                     child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
                           Icons.class_outlined,
@@ -1455,8 +1359,7 @@ class _AssociateDeanClassesScreenState
                           "No Classes Found",
                           style: TextStyle(
                             fontSize: 21,
-                            fontWeight:
-                                FontWeight.bold,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1465,9 +1368,7 @@ class _AssociateDeanClassesScreenState
                               ? "Tap 'Add Class' to create the first class."
                               : "No classes match your search.",
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.grey,
-                          ),
+                          style: const TextStyle(color: Colors.grey),
                         ),
                       ],
                     ),
@@ -1475,21 +1376,10 @@ class _AssociateDeanClassesScreenState
                 }
 
                 return ListView.builder(
-                  padding:
-                      const EdgeInsets.fromLTRB(
-                    12,
-                    10,
-                    12,
-                    90,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 90),
                   itemCount: classes.length,
-                  itemBuilder: (
-                    context,
-                    index,
-                  ) {
-                    return buildClassCard(
-                      classes[index],
-                    );
+                  itemBuilder: (context, index) {
+                    return buildClassCard(classes[index]);
                   },
                 );
               },

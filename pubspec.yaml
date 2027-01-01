@@ -13,8 +13,6 @@ dependencies:
 
   cupertino_icons: ^1.0.8
 
-  flutter_gemini: ^3.0.0
-
   # Firebase
   firebase_core: ^4.12.1
   firebase_auth: ^6.5.6

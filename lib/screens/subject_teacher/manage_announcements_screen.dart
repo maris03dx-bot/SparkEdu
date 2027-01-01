@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
@@ -12,17 +13,14 @@ class ManageAnnouncementsScreen extends StatefulWidget {
       _ManageAnnouncementsScreenState();
 }
 
-class _ManageAnnouncementsScreenState
-    extends State<ManageAnnouncementsScreen> {
+class _ManageAnnouncementsScreenState extends State<ManageAnnouncementsScreen> {
   // ==========================================================
   // CREATE ANNOUNCEMENT CONTROLLERS
   // ==========================================================
 
-  final TextEditingController titleController =
-      TextEditingController();
+  final TextEditingController titleController = TextEditingController();
 
-  final TextEditingController messageController =
-      TextEditingController();
+  final TextEditingController messageController = TextEditingController();
 
   bool isCreating = false;
 
@@ -30,15 +28,7 @@ class _ManageAnnouncementsScreenState
 
   int expiryDays = 7;
 
-  final List<int> dayOptions = [
-    1,
-    3,
-    7,
-    15,
-    30,
-    45,
-    60,
-  ];
+  final List<int> dayOptions = [1, 3, 7, 15, 30, 45, 60];
 
   // ==========================================================
   // CREATE ANNOUNCEMENT
@@ -56,9 +46,7 @@ class _ManageAnnouncementsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: Colors.orange,
-          content: Text(
-            "Please enter both title and announcement message.",
-          ),
+          content: Text("Please enter both title and announcement message."),
         ),
       );
 
@@ -80,8 +68,7 @@ class _ManageAnnouncementsScreenState
       // EXPIRY
       // ======================================================
 
-      final int selectedExpiryDays =
-          expiryEnabled ? expiryDays : 7;
+      final int selectedExpiryDays = expiryEnabled ? expiryDays : 7;
 
       final DateTime expiryTime = createdTime.add(
         Duration(days: selectedExpiryDays),
@@ -91,31 +78,24 @@ class _ManageAnnouncementsScreenState
       // SAVE TO FIRESTORE
       // ======================================================
 
-      await FirebaseFirestore.instance
-          .collection("announcements")
-          .add({
+      await FirebaseFirestore.instance.collection("announcements").add({
+        'publisherUid': FirebaseAuth.instance.currentUser!.uid,
         "title": title,
         "message": message,
 
-        "createdAt":
-            FieldValue.serverTimestamp(),
+        "createdAt": FieldValue.serverTimestamp(),
 
-        "expiryAt":
-            Timestamp.fromDate(expiryTime),
+        "expiryAt": Timestamp.fromDate(expiryTime),
 
-        "editableUntil":
-            Timestamp.fromDate(expiryTime),
+        "editableUntil": Timestamp.fromDate(expiryTime),
 
-        "expiryEnabled":
-            expiryEnabled,
+        "expiryEnabled": expiryEnabled,
 
-        "expiryDays":
-            selectedExpiryDays,
+        "expiryDays": selectedExpiryDays,
 
         "isPinned": false,
 
-        "updatedAt":
-            FieldValue.serverTimestamp(),
+        "updatedAt": FieldValue.serverTimestamp(),
       });
 
       if (!mounted) return;
@@ -140,9 +120,7 @@ class _ManageAnnouncementsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           backgroundColor: Colors.green,
-          content: Text(
-            "Announcement Published Successfully",
-          ),
+          content: Text("Announcement Published Successfully"),
         ),
       );
 
@@ -158,9 +136,7 @@ class _ManageAnnouncementsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: Colors.red,
-          content: Text(
-            "Failed to create announcement:\n$e",
-          ),
+          content: Text("Failed to create announcement:\n$e"),
         ),
       );
     }
@@ -206,9 +182,7 @@ class _ManageAnnouncementsScreenState
       return "Not Available";
     }
 
-    return DateFormat(
-      'dd MMM yyyy • hh:mm a',
-    ).format(timestamp.toDate());
+    return DateFormat('dd MMM yyyy • hh:mm a').format(timestamp.toDate());
   }
 
   // ==========================================================
@@ -231,36 +205,24 @@ class _ManageAnnouncementsScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          "Manage Announcements",
-        ),
+        title: const Text("Manage Announcements"),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
 
         actions: [
           IconButton(
             tooltip: "Create Announcement",
-            icon: const Icon(
-              Icons.add_circle_outline,
-            ),
-            onPressed:
-                isCreating ? null : openCreateAnnouncement,
+            icon: const Icon(Icons.add_circle_outline),
+            onPressed: isCreating ? null : openCreateAnnouncement,
           ),
         ],
       ),
 
-      body: StreamBuilder<
-          QuerySnapshot<Map<String, dynamic>>>(
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
             .collection("announcements")
-            .orderBy(
-              "isPinned",
-              descending: true,
-            )
-            .orderBy(
-              "createdAt",
-              descending: true,
-            )
+            .orderBy("isPinned", descending: true)
+            .orderBy("createdAt", descending: true)
             .snapshots(),
 
         builder: (context, snapshot) {
@@ -276,15 +238,11 @@ class _ManageAnnouncementsScreenState
             );
           }
 
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
           }
 
-          final announcements =
-              snapshot.data?.docs ?? [];
+          final announcements = snapshot.data?.docs ?? [];
 
           // ====================================================
           // EMPTY STATE
@@ -309,10 +267,7 @@ class _ManageAnnouncementsScreenState
                 const Text(
                   "No announcements found",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
 
                 const SizedBox(height: 8),
@@ -320,9 +275,7 @@ class _ManageAnnouncementsScreenState
                 const Text(
                   "Create your first announcement using the button above.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(color: Colors.grey),
                 ),
               ],
             );
@@ -340,14 +293,9 @@ class _ManageAnnouncementsScreenState
 
               const SizedBox(height: 20),
 
-              ...announcements.map(
-                (doc) {
-                  return _buildAnnouncementCard(
-                    context,
-                    doc,
-                  );
-                },
-              ),
+              ...announcements.map((doc) {
+                return _buildAnnouncementCard(context, doc);
+              }),
             ],
           );
         },
@@ -364,27 +312,20 @@ class _ManageAnnouncementsScreenState
       width: double.infinity,
       height: 52,
       child: ElevatedButton.icon(
-        onPressed:
-            isCreating ? null : openCreateAnnouncement,
+        onPressed: isCreating ? null : openCreateAnnouncement,
 
-        icon: const Icon(
-          Icons.add,
-        ),
+        icon: const Icon(Icons.add),
 
         label: const Text(
           "Create Announcement",
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
 
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.blue,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
@@ -401,58 +342,42 @@ class _ManageAnnouncementsScreenState
   ) {
     final data = doc.data();
 
-    final Timestamp? createdAt =
-        data["createdAt"] is Timestamp
-            ? data["createdAt"] as Timestamp
-            : null;
+    final Timestamp? createdAt = data["createdAt"] is Timestamp
+        ? data["createdAt"] as Timestamp
+        : null;
 
-    final Timestamp? expiryAt =
-        data["expiryAt"] is Timestamp
-            ? data["expiryAt"] as Timestamp
-            : null;
+    final Timestamp? expiryAt = data["expiryAt"] is Timestamp
+        ? data["expiryAt"] as Timestamp
+        : null;
 
-    final Timestamp? editableUntil =
-        data["editableUntil"] is Timestamp
-            ? data["editableUntil"] as Timestamp
-            : null;
+    final Timestamp? editableUntil = data["editableUntil"] is Timestamp
+        ? data["editableUntil"] as Timestamp
+        : null;
 
-    final bool isPinned =
-        data["isPinned"] ?? false;
+    final bool isPinned = data["isPinned"] ?? false;
 
     final DateTime now = DateTime.now();
 
-    final bool canEdit =
-        editableUntil != null
-            ? now.isBefore(
-                editableUntil.toDate(),
-              )
-            : false;
+    final bool canEdit = editableUntil != null
+        ? now.isBefore(editableUntil.toDate())
+        : false;
 
-    final bool isExpired =
-        expiryAt != null
-            ? now.isAfter(
-                expiryAt.toDate(),
-              )
-            : false;
+    final bool isExpired = expiryAt != null
+        ? now.isAfter(expiryAt.toDate())
+        : false;
 
     return Card(
-      margin: const EdgeInsets.only(
-        bottom: 15,
-      ),
+      margin: const EdgeInsets.only(bottom: 15),
 
       elevation: 5,
 
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.circular(15),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
 
       child: Padding(
         padding: const EdgeInsets.all(15),
 
         child: Column(
-          crossAxisAlignment:
-              CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
 
           children: [
             // ==================================================
@@ -466,17 +391,12 @@ class _ManageAnnouncementsScreenState
                     data["title"] ?? "",
                     style: const TextStyle(
                       fontSize: 20,
-                      fontWeight:
-                          FontWeight.bold,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
 
-                if (isPinned)
-                  const Icon(
-                    Icons.push_pin,
-                    color: Colors.orange,
-                  ),
+                if (isPinned) const Icon(Icons.push_pin, color: Colors.orange),
               ],
             ),
 
@@ -485,33 +405,23 @@ class _ManageAnnouncementsScreenState
             // ==================================================
             // MESSAGE
             // ==================================================
-
             Text(
               data["message"] ?? "",
-              style: const TextStyle(
-                fontSize: 16,
-                height: 1.4,
-              ),
+              style: const TextStyle(fontSize: 16, height: 1.4),
             ),
 
-            const Divider(
-              height: 25,
-            ),
+            const Divider(height: 25),
 
             // ==================================================
             // CREATED
             // ==================================================
-
-            Text(
-              "Published : ${formatTimestamp(createdAt)}",
-            ),
+            Text("Published : ${formatTimestamp(createdAt)}"),
 
             const SizedBox(height: 5),
 
             // ==================================================
             // EXPIRY
             // ==================================================
-
             Text(
               "Expires : ${expiryAt != null ? formatTimestamp(expiryAt) : "Default (7 Days)"}",
             ),
@@ -521,19 +431,13 @@ class _ManageAnnouncementsScreenState
             // ==================================================
             // STATUS
             // ==================================================
-
             Text(
-              isExpired
-                  ? "Status : Expired"
-                  : "Status : Active",
+              isExpired ? "Status : Expired" : "Status : Active",
 
               style: TextStyle(
-                color: isExpired
-                    ? Colors.red
-                    : Colors.green,
+                color: isExpired ? Colors.red : Colors.green,
 
-                fontWeight:
-                    FontWeight.bold,
+                fontWeight: FontWeight.bold,
               ),
             ),
 
@@ -542,7 +446,6 @@ class _ManageAnnouncementsScreenState
             // ==================================================
             // ACTIONS
             // ==================================================
-
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -553,51 +456,28 @@ class _ManageAnnouncementsScreenState
                 // ------------------------------------------------
 
                 ElevatedButton.icon(
-                  style:
-                      ElevatedButton.styleFrom(
-                    backgroundColor:
-                        isPinned
-                            ? const Color
-                                .fromARGB(
-                                255,
-                                207,
-                                205,
-                                67,
-                              )
-                            : const Color
-                                .fromARGB(
-                                255,
-                                0,
-                                233,
-                                8,
-                              ),
-                    foregroundColor:
-                        Colors.black,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isPinned
+                        ? const Color.fromARGB(255, 207, 205, 67)
+                        : const Color.fromARGB(255, 0, 233, 8),
+                    foregroundColor: Colors.black,
                   ),
 
                   onPressed: () async {
                     try {
-                      await FirebaseFirestore
-                          .instance
-                          .collection(
-                            "announcements",
-                          )
+                      await FirebaseFirestore.instance
+                          .collection("announcements")
                           .doc(doc.id)
                           .update({
-                        "isPinned":
-                            !isPinned,
-                        "updatedAt":
-                            FieldValue
-                                .serverTimestamp(),
-                      });
+                            "isPinned": !isPinned,
+                            "updatedAt": FieldValue.serverTimestamp(),
+                          });
 
                       if (!context.mounted) {
                         return;
                       }
 
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(
+                      ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
                             isPinned
@@ -611,56 +491,37 @@ class _ManageAnnouncementsScreenState
                         return;
                       }
 
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(
+                      ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          backgroundColor:
-                              Colors.red,
-                          content: Text(
-                            "Unable to update announcement:\n$e",
-                          ),
+                          backgroundColor: Colors.red,
+                          content: Text("Unable to update announcement:\n$e"),
                         ),
                       );
                     }
                   },
 
                   icon: Icon(
-                    isPinned
-                        ? Icons.push_pin
-                        : Icons
-                            .push_pin_outlined,
+                    isPinned ? Icons.push_pin : Icons.push_pin_outlined,
                   ),
 
-                  label: Text(
-                    isPinned
-                        ? "Unpin"
-                        : "Pin",
-                  ),
+                  label: Text(isPinned ? "Unpin" : "Pin"),
                 ),
 
                 // ------------------------------------------------
                 // EDIT
                 // ------------------------------------------------
-
                 if (canEdit)
                   ElevatedButton.icon(
-                    icon: const Icon(
-                      Icons.edit,
-                    ),
+                    icon: const Icon(Icons.edit),
 
-                    label: const Text(
-                      "Edit",
-                    ),
+                    label: const Text("Edit"),
 
                     onPressed: () {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) =>
-                              EditAnnouncementScreen(
-                            documentId:
-                                doc.id,
+                          builder: (_) => EditAnnouncementScreen(
+                            documentId: doc.id,
                             data: data,
                           ),
                         ),
@@ -671,72 +532,41 @@ class _ManageAnnouncementsScreenState
                 // ------------------------------------------------
                 // DELETE
                 // ------------------------------------------------
-
                 ElevatedButton.icon(
-                  style:
-                      ElevatedButton.styleFrom(
-                    backgroundColor:
-                        Colors.red,
-                    foregroundColor:
-                        Colors.white,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                    foregroundColor: Colors.white,
                   ),
 
-                  icon: const Icon(
-                    Icons.delete,
-                  ),
+                  icon: const Icon(Icons.delete),
 
-                  label: const Text(
-                    "Delete",
-                  ),
+                  label: const Text("Delete"),
 
                   onPressed: () async {
-                    final delete =
-                        await showDialog<bool>(
+                    final delete = await showDialog<bool>(
                       context: context,
-                      builder: (_) =>
-                          AlertDialog(
-                        title: const Text(
-                          "Delete Announcement",
-                        ),
+                      builder: (_) => AlertDialog(
+                        title: const Text("Delete Announcement"),
 
-                        content:
-                            const Text(
+                        content: const Text(
                           "Are you sure you want to delete this announcement?",
                         ),
 
                         actions: [
                           TextButton(
-                            onPressed: () =>
-                                Navigator.pop(
-                              context,
-                              false,
-                            ),
-                            child:
-                                const Text(
-                              "Cancel",
-                            ),
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text("Cancel"),
                           ),
 
                           ElevatedButton(
-                            style:
-                                ElevatedButton
-                                    .styleFrom(
-                              backgroundColor:
-                                  Colors.red,
-                              foregroundColor:
-                                  Colors.white,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
                             ),
 
-                            onPressed: () =>
-                                Navigator.pop(
-                              context,
-                              true,
-                            ),
+                            onPressed: () => Navigator.pop(context, true),
 
-                            child:
-                                const Text(
-                              "Delete",
-                            ),
+                            child: const Text("Delete"),
                           ),
                         ],
                       ),
@@ -747,11 +577,8 @@ class _ManageAnnouncementsScreenState
                     }
 
                     try {
-                      await FirebaseFirestore
-                          .instance
-                          .collection(
-                            "announcements",
-                          )
+                      await FirebaseFirestore.instance
+                          .collection("announcements")
                           .doc(doc.id)
                           .delete();
 
@@ -759,13 +586,9 @@ class _ManageAnnouncementsScreenState
                         return;
                       }
 
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(
+                      ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text(
-                            "Announcement Deleted Successfully",
-                          ),
+                          content: Text("Announcement Deleted Successfully"),
                         ),
                       );
                     } catch (e) {
@@ -773,15 +596,10 @@ class _ManageAnnouncementsScreenState
                         return;
                       }
 
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(
+                      ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          backgroundColor:
-                              Colors.red,
-                          content: Text(
-                            "Unable to delete announcement:\n$e",
-                          ),
+                          backgroundColor: Colors.red,
+                          content: Text("Unable to delete announcement:\n$e"),
                         ),
                       );
                     }
@@ -800,8 +618,7 @@ class _ManageAnnouncementsScreenState
 // CREATE ANNOUNCEMENT PAGE
 // ============================================================================
 
-class _CreateAnnouncementPage
-    extends StatefulWidget {
+class _CreateAnnouncementPage extends StatefulWidget {
   final TextEditingController titleController;
   final TextEditingController messageController;
 
@@ -835,15 +652,12 @@ class _CreateAnnouncementPage
       _CreateAnnouncementPageState();
 }
 
-class _CreateAnnouncementPageState
-    extends State<_CreateAnnouncementPage> {
+class _CreateAnnouncementPageState extends State<_CreateAnnouncementPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          "Create Announcement",
-        ),
+        title: const Text("Create Announcement"),
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
@@ -858,108 +672,64 @@ class _CreateAnnouncementPageState
             // ==================================================
 
             TextField(
-              controller:
-                  widget.titleController,
+              controller: widget.titleController,
 
-              enabled:
-                  !widget.isCreating,
+              enabled: !widget.isCreating,
 
-              decoration:
-                  InputDecoration(
+              decoration: InputDecoration(
                 labelText: "Title",
-                hintText:
-                    "Enter announcement title",
-                prefixIcon:
-                    const Icon(
-                  Icons.title,
-                ),
-                border:
-                    OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(
-                    14,
-                  ),
+                hintText: "Enter announcement title",
+                prefixIcon: const Icon(Icons.title),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
 
             // ==================================================
             // MESSAGE
             // ==================================================
-
             TextField(
-              controller:
-                  widget.messageController,
+              controller: widget.messageController,
 
-              enabled:
-                  !widget.isCreating,
+              enabled: !widget.isCreating,
 
               maxLines: 7,
 
-              decoration:
-                  InputDecoration(
-                labelText:
-                    "Announcement",
-                hintText:
-                    "Write your announcement here...",
-                prefixIcon:
-                    const Padding(
-                  padding:
-                      EdgeInsets.only(
-                    bottom: 100,
-                  ),
-                  child: Icon(
-                    Icons
-                        .campaign_outlined,
-                  ),
+              decoration: InputDecoration(
+                labelText: "Announcement",
+                hintText: "Write your announcement here...",
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 100),
+                  child: Icon(Icons.campaign_outlined),
                 ),
-                border:
-                    OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(
-                    14,
-                  ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 20,
-            ),
+            const SizedBox(height: 20),
 
             // ==================================================
             // EXPIRY
             // ==================================================
-
             Card(
               elevation: 0,
 
-              shape:
-                  RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(
-                  14,
-                ),
-                side: BorderSide(
-                  color:
-                      Colors.grey.shade300,
-                ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: Colors.grey.shade300),
               ),
 
               child: Column(
                 children: [
                   SwitchListTile(
-                    title:
-                        const Text(
+                    title: const Text(
                       "Enable Custom Expiry",
-                      style: TextStyle(
-                        fontWeight:
-                            FontWeight.w600,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
 
                     subtitle: Text(
@@ -968,106 +738,64 @@ class _CreateAnnouncementPageState
                           : "Default expiry: 7 days",
                     ),
 
-                    value:
-                        widget.expiryEnabled,
+                    value: widget.expiryEnabled,
 
-                    onChanged:
-                        widget.isCreating
-                            ? null
-                            : widget
-                                .onExpiryChanged,
+                    onChanged: widget.isCreating
+                        ? null
+                        : widget.onExpiryChanged,
                   ),
 
                   if (widget.expiryEnabled)
                     Padding(
-                      padding:
-                          const EdgeInsets.fromLTRB(
-                        16,
-                        0,
-                        16,
-                        16,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
 
-                      child:
-                          DropdownButtonFormField<
-                              int>(
-                        initialValue:
-                            widget.expiryDays,
+                      child: DropdownButtonFormField<int>(
+                        initialValue: widget.expiryDays,
 
-                        decoration:
-                            const InputDecoration(
-                          labelText:
-                              "Expiry Days",
-                          border:
-                              OutlineInputBorder(),
+                        decoration: const InputDecoration(
+                          labelText: "Expiry Days",
+                          border: OutlineInputBorder(),
                         ),
 
-                        items: widget
-                            .dayOptions
-                            .map(
-                          (day) {
-                            return DropdownMenuItem<
-                                int>(
-                              value: day,
-                              child: Text(
-                                "$day Days",
-                              ),
-                            );
-                          },
-                        ).toList(),
+                        items: widget.dayOptions.map((day) {
+                          return DropdownMenuItem<int>(
+                            value: day,
+                            child: Text("$day Days"),
+                          );
+                        }).toList(),
 
-                        onChanged:
-                            widget.isCreating
-                                ? null
-                                : (value) {
-                                    if (value !=
-                                        null) {
-                                      widget
-                                          .onExpiryDaysChanged(
-                                        value,
-                                      );
+                        onChanged: widget.isCreating
+                            ? null
+                            : (value) {
+                                if (value != null) {
+                                  widget.onExpiryDaysChanged(value);
 
-                                      setState(
-                                        () {},
-                                      );
-                                    }
-                                  },
+                                  setState(() {});
+                                }
+                              },
                       ),
                     ),
                 ],
               ),
             ),
 
-            const SizedBox(
-              height: 30,
-            ),
+            const SizedBox(height: 30),
 
             // ==================================================
             // PUBLISH BUTTON
             // ==================================================
-
             SizedBox(
               width: double.infinity,
               height: 55,
 
               child: ElevatedButton.icon(
-                onPressed:
-                    widget.isCreating
-                        ? null
-                        : widget.onCreate,
+                onPressed: widget.isCreating ? null : widget.onCreate,
 
-                style:
-                    ElevatedButton.styleFrom(
-                  backgroundColor:
-                      Colors.blue,
-                  foregroundColor:
-                      Colors.white,
-                  shape:
-                      RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(
-                      14,
-                    ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
 
@@ -1075,46 +803,32 @@ class _CreateAnnouncementPageState
                     ? const SizedBox(
                         width: 22,
                         height: 22,
-                        child:
-                            CircularProgressIndicator(
+                        child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color:
-                              Colors.white,
+                          color: Colors.white,
                         ),
                       )
-                    : const Icon(
-                        Icons.campaign,
-                      ),
+                    : const Icon(Icons.campaign),
 
                 label: Text(
-                  widget.isCreating
-                      ? "Publishing..."
-                      : "Publish Announcement",
+                  widget.isCreating ? "Publishing..." : "Publish Announcement",
 
-                  style:
-                      const TextStyle(
+                  style: const TextStyle(
                     fontSize: 16,
-                    fontWeight:
-                        FontWeight.bold,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ),
 
-            const SizedBox(
-              height: 15,
-            ),
+            const SizedBox(height: 15),
 
             const Text(
               "New announcements are active immediately. "
               "Default expiry is 7 days.",
-              textAlign:
-                  TextAlign.center,
+              textAlign: TextAlign.center,
 
-              style: TextStyle(
-                color: Colors.grey,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
           ],
         ),
